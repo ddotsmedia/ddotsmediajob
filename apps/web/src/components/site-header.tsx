@@ -9,10 +9,11 @@ import { Button } from './ui/button';
 import { NotificationBell } from './notification-bell';
 import { SavedJobsIndicator } from './saved-jobs-indicator';
 import { DesktopMegaNav, MobileMegaNav } from './mega-nav';
-import { useLocale } from '@/lib/i18n';
+import { useLocale, ARABIC_ENABLED } from '@/lib/i18n';
 
 function LangToggle() {
   const { locale, setLocale } = useLocale();
+  if (!ARABIC_ENABLED) return null;
   return (
     <button
       type="button"

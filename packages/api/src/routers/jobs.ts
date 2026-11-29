@@ -298,6 +298,13 @@ export const jobsRouter = router({
     const employerProfile = await ctx.db.query.employerProfiles.findFirst({
       where: (p, { eq: e }) => e(p.userId, ctx.session.user.id),
     });
+    const dup = await ctx.db.query.jobs.findFirst({
+      columns: { slug: true },
+      where: (j, { and: a, eq: e, gte, ne }) =>
+        a(e(j.employerId, ctx.session.user.id), e(j.title, input.title), e(j.description, input.description), ne(j.status, 'rejected'), gte(j.createdAt, new Date(Date.now() - 7 * 86_400_000))),
+    });
+    if (dup) throw new TRPCError({ code: 'CONFLICT', message: `You already posted this job (/jobs/${dup.slug}). Edit or renew it instead of posting it again.` });
+
     const slug = await generateJobSlug(input.title, input.emirateSlug, employerProfile?.companyName);
     const ex = parseJobDescription(input.description);
 
