@@ -27,18 +27,12 @@ export const metadata: Metadata = {
   description: SITE.description,
   keywords: ['UAE jobs', 'Dubai jobs', 'Abu Dhabi jobs', 'job portal UAE', 'careers UAE', 'vacancies'],
   authors: [{ name: SITE.name }],
-  openGraph: {
-    type: 'website',
-    locale: 'en_AE',
-    url: SITE.url,
-    siteName: SITE.name,
-    title: `${SITE.name} — ${SITE.tagline}`,
-    description: SITE.description,
-  },
-  twitter: { card: 'summary_large_image', title: SITE.name, description: SITE.description },
+  // No title/description/url here: they would leak the homepage card into every page.
+  // Pages set their own via ogMeta(); pages without it fall back to <title>/description.
+  openGraph: { type: 'website', locale: 'en_AE', siteName: SITE.name },
+  twitter: { card: 'summary_large_image' },
   robots: { index: true, follow: true },
   verification: { google: 'fiL1uWQdtfFe_yEmZhYLeak6z02DmgRo_FKjPcl_q3o' },
-  alternates: { canonical: SITE.url },
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'DdotsJobs' },
   icons: { icon: '/logo-mark.png', apple: '/logo-mark.png' },
@@ -56,9 +50,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${jakarta.variable} ${dmSans.variable} overflow-x-hidden`} suppressHydrationWarning>
       <body className="flex min-h-screen flex-col">
         <Providers>
+          <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[100] focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-navy-900 focus:shadow">Skip to content</a>
           <AnnouncementBanner />
           <SiteHeader />
-          <main className="flex-1 pb-16 md:pb-0"><ErrorBoundary>{children}</ErrorBoundary></main>
+          <main id="main-content" tabIndex={-1} className="flex-1 pb-16 outline-none md:pb-0"><ErrorBoundary>{children}</ErrorBoundary></main>
           <SiteFooter />
           <MobileBottomNav />
           <PostJobFab />
