@@ -75,5 +75,10 @@ jobs:
               echo "ABORT: uncommitted source changes on VPS - resolve manually, nothing was changed"; git status --short | head -30; exit 1
             fi
             git checkout -q main || { echo "ABORT: cannot switch to main"; exit 1; }
-            git merge --ff-only origin/main || { echo "ABORT: local main diverged from origin/main - nothing was changed"; exit 1; }
+            # apps/web/.next-old and test-results used to be tracked and are rewritten by builds; main no longer
+            # tracks them. Move them aside so git can fast-forward, then put them back unchanged (never deleted).
+            for d in apps/web/.next-old test-results; do if [ -e "$d" ]; then mv "$d" "$d.deploy-keep"; fi; done
+            git merge --ff-only origin/main || MERGE_FAILED=1
+            for d in apps/web/.next-old test-results; do if [ -e "$d.deploy-keep" ] && [ ! -e "$d" ]; then mv "$d.deploy-keep" "$d"; fi; done
+            if [ -n "${MERGE_FAILED:-}" ]; then echo "ABORT: local main diverged from origin/main - nothing was changed"; exit 1; fi
             bash deploy/deploy-prod.sh
