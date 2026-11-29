@@ -1,4 +1,5 @@
 import { db, jobs, users, companies, whatsappBotLogs, eq } from '@ddots/db';
+import { JOB_TTL_DAYS } from '../helpers';
 import { slugify, CATEGORY_SLUGS, EMIRATE_SLUGS, JOB_TYPES } from '@ddots/shared';
 import { enqueueSearchSync } from '../queue';
 import type { ParsedJob } from './parser';
@@ -73,7 +74,7 @@ export async function createJobFromWhatsApp(
       source,
       aiGenerated: true,
       publishedAt: new Date(),
-      expiresAt: new Date(Date.now() + 30 * 86_400_000),
+      expiresAt: new Date(Date.now() + JOB_TTL_DAYS * 86_400_000),
     })
     .returning();
 
