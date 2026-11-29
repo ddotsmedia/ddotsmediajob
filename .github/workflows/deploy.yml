@@ -14,6 +14,9 @@ jobs:
   ci:
     name: Lint, Typecheck & Build
     runs-on: ubuntu-latest
+    env:
+      # tsc and next build on apps/web need more than Node's default ~2 GB heap (exit 134 / OOM).
+      NODE_OPTIONS: --max-old-space-size=5120
     steps:
       - uses: actions/checkout@v4
 
@@ -33,11 +36,8 @@ jobs:
         # High/medium reported but non-blocking (beta deps); critical should be triaged.
 
       - name: Typecheck
-        # tsc on apps/web needs more than Node's default heap (was exiting 134 / OOM).
         # One package at a time so parallel tsc processes don't exhaust runner RAM.
         run: pnpm typecheck --concurrency=1
-        env:
-          NODE_OPTIONS: --max-old-space-size=5120
 
       - name: Lint
         run: pnpm lint
