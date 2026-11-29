@@ -10,16 +10,16 @@ import { MobileFilterSheet } from '@/components/mobile-filter-sheet';
 import { JobSearchBar } from '@/components/job-search-bar';
 import { Pagination } from '@/components/pagination';
 import { Select } from '@/components/ui/primitives';
+import { ogMeta } from '@/lib/og-meta';
 
 export async function generateMetadata(): Promise<Metadata> {
   const api = await getApi();
   const stats = await api.jobs.stats().catch(() => ({ totalActive: 0 }));
   const n = stats.totalActive;
-  return {
-    title: { absolute: `UAE Jobs 2026 — ${n ? n.toLocaleString('en-AE') + ' ' : ''}Live Vacancies in Dubai & All Emirates | DdotsMediaJobs` },
-    description:
-      'Search UAE jobs by category, emirate, salary. Driver, nurse, accountant, IT, engineering jobs. Urgent hiring, walk-in interviews, visa provided jobs UAE.',
-  };
+  const title = `UAE Jobs 2026 — ${n ? n.toLocaleString('en-AE') + ' ' : ''}Live Vacancies in Dubai & All Emirates | DdotsMediaJobs`;
+  const description =
+    'Search UAE jobs by category, emirate, salary. Driver, nurse, accountant, IT, engineering jobs. Urgent hiring, walk-in interviews, visa provided jobs UAE.';
+  return { title: { absolute: title }, description, ...ogMeta(title, description, '/jobs') };
 }
 
 type SP = Record<string, string | string[] | undefined>;

@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { db, jobs, blogPosts, eq, desc } from '@ddots/db';
+import { db, jobs, blogPosts, eq, desc, and, or, isNull, gt } from '@ddots/db';
 import { CATEGORIES, EMIRATES, SITE } from '@ddots/shared';
 import { rolePageStaticParams } from './jobs/[slug]/role-jobs';
 import { areaStaticParams } from './jobs-in/[emirate]/areas';
@@ -22,9 +22,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/market-insights',
     '/blog',
     '/cv-builder',
-    '/login',
-    '/register',
-  ].map((path) => ({ url: `${base}${path}`, lastModified: new Date(), changeFrequency: path === '/cv-builder' ? 'weekly' : 'daily', priority: path === '' ? 1 : 0.8 }));
+  ].map((path) => ({ url: `${base}${path}`, changeFrequency: path === '/cv-builder' ? 'weekly' : 'daily', priority: path === '' ? 1 : 0.8 }));
 
   const toolRoutes: MetadataRoute.Sitemap = [
     '/golden-visa-checker',
@@ -45,7 +43,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/jobs/jobs-for-indians-in-uae',
     '/jobs/jobs-for-filipinos-in-dubai',
     '/jobs/jobs-for-pakistanis-in-uae',
-    '/compare',
     '/resources/relocation-advisor',
     '/resources/labour-rights',
     '/tools/career-transition',
@@ -70,8 +67,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const [activeJobs, posts, comps] = await Promise.all([
     db.query.jobs.findMany({
-      where: eq(jobs.status, 'active'),
-      columns: { slug: true, updatedAt: true },
+      // Same rule as the public listings: active and not past expiry.
+      where: and(eq(jobs.status, 'active'), or(isNull(jobs.expiresAt), gt(jobs.expiresAt, new Date()))),
+      columns: { slug: true, publishedAt: true, createdAt: true },
       orderBy: [desc(jobs.publishedAt)],
       limit: 5000,
     }).catch(() => []),
@@ -84,7 +82,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const jobRoutes: MetadataRoute.Sitemap = activeJobs.map((j) => ({
     url: `${base}/jobs/${j.slug}`,
-    lastModified: j.updatedAt,
+    // updatedAt is bumped by background syncs, so it is not a real content change date.
+    lastModified: j.publishedAt ?? j.createdAt,
     changeFrequency: 'daily',
     priority: 0.8,
   }));

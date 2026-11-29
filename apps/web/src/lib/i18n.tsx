@@ -7,6 +7,8 @@ type Ctx = { locale: Locale; setLocale: (l: Locale) => void; t: (key: MessageKey
 const LocaleContext = createContext<Ctx>({ locale: 'en', setLocale: () => {}, t: (k) => translate('en', k) });
 
 const STORAGE_KEY = 'ddots_locale';
+/** Arabic is a UI mirror only (content stays English) — hidden until real translations ship. */
+export const ARABIC_ENABLED = process.env.NEXT_PUBLIC_ARABIC_ENABLED === 'true';
 
 function applyDir(locale: Locale) {
   if (typeof document === 'undefined') return;
@@ -22,7 +24,8 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
     let initial: Locale = 'en';
     try {
       const stored = localStorage.getItem(STORAGE_KEY) as Locale | null;
-      if (stored === 'en' || stored === 'ar') initial = stored;
+      if (!ARABIC_ENABLED) initial = 'en';
+      else if (stored === 'en' || stored === 'ar') initial = stored;
       else if (navigator.language?.toLowerCase().startsWith('ar')) initial = 'ar';
     } catch {
       /* ignore */
