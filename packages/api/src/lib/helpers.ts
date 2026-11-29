@@ -18,10 +18,10 @@ export async function notify(
 }
 
 /** Default job lifetime — auto-expire this many days after posting. */
-export const JOB_TTL_DAYS = 60;
+export const JOB_TTL_DAYS = 7; // every job expires 7 days after it goes live
 
 /**
- * Expiry date for a newly-created job: posted + 60 days, or (for walk-ins) the day
+ * Expiry date for a newly-created job: posted + JOB_TTL_DAYS (7 days), or (for walk-ins) the day
  * after the walk-in window so the listing drops once the interview date has passed.
  */
 export function jobExpiry(input?: { walkIn?: boolean | null; walkInLastDate?: string | null; walkInDate?: string | null }): Date {

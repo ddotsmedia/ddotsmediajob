@@ -23,7 +23,7 @@ import {
 } from '@ddots/db';
 import { jobFilterSchema, jobInputSchema, jobFieldsSchema, aiQuickPostSchema, communityPostSchema } from '@ddots/shared';
 import { router, publicProcedure, employerProcedure, protectedProcedure } from '../trpc';
-import { uniqueJobSlug, generateJobSlug, audit, jobExpiry } from '../lib/helpers';
+import { uniqueJobSlug, generateJobSlug, audit, jobExpiry, JOB_TTL_DAYS } from '../lib/helpers';
 import { NEWEST_FIRST } from '../lib/job-ordering';
 import { pushToAdmins } from '../lib/realtime';
 import { assertJobOwner } from '../lib/authz';
@@ -402,14 +402,14 @@ export const jobsRouter = router({
       return { success: true, status: input.newStatus, message: `Job ${input.newStatus}.` };
     }),
 
-  /** Employer: renew an expired/closed job for another 30 days. */
+  /** Employer: renew an expired/closed job for another JOB_TTL_DAYS (7 days). */
   renew: employerProcedure.input(z.object({ id: z.string().uuid() })).mutation(async ({ ctx, input }) => {
     const existing = await ctx.db.query.jobs.findFirst({ where: eq(jobs.id, input.id) });
     if (!existing) throw new TRPCError({ code: 'NOT_FOUND' });
     assertJobOwner(existing, ctx.session.user);
     const [updated] = await ctx.db
       .update(jobs)
-      .set({ status: 'active', publishedAt: new Date(), expiresAt: new Date(Date.now() + 30 * 86_400_000) })
+      .set({ status: 'active', publishedAt: new Date(), expiresAt: new Date(Date.now() + JOB_TTL_DAYS * 86_400_000) })
       .where(eq(jobs.id, input.id))
       .returning();
     await enqueueSearchSync({ type: 'upsert', jobId: input.id });
