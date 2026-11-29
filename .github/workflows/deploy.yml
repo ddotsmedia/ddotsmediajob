@@ -63,8 +63,13 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           command_timeout: 20m
           script: |
-            set -e
+            set -euo pipefail
             cd /opt/ddotsmediajobs
-            git fetch --all --prune
-            git reset --hard origin/main
+            git fetch origin main
+            # Abort (never wipe) if source files have local edits; build output and generated next-env.d.ts are ignored
+            if [ -n "$(git status --porcelain -- ':!apps/web/.next-old' ':!test-results' ':!apps/web/next-env.d.ts')" ]; then
+              echo "ABORT: uncommitted source changes on VPS - resolve manually, nothing was changed"; git status --short | head -30; exit 1
+            fi
+            git checkout -q main || { echo "ABORT: cannot switch to main"; exit 1; }
+            git merge --ff-only origin/main || { echo "ABORT: local main diverged from origin/main - nothing was changed"; exit 1; }
             bash deploy/deploy-prod.sh
