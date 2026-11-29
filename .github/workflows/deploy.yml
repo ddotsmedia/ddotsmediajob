@@ -33,7 +33,11 @@ jobs:
         # High/medium reported but non-blocking (beta deps); critical should be triaged.
 
       - name: Typecheck
-        run: pnpm typecheck
+        # tsc on apps/web needs more than Node's default heap (was exiting 134 / OOM).
+        # One package at a time so parallel tsc processes don't exhaust runner RAM.
+        run: pnpm typecheck --concurrency=1
+        env:
+          NODE_OPTIONS: --max-old-space-size=5120
 
       - name: Lint
         run: pnpm lint
