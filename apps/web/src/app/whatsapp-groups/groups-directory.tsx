@@ -87,7 +87,7 @@ export function GroupsDirectory() {
                   <div className="flex h-20 items-center justify-center bg-gradient-to-r from-teal-600 to-navy-900 text-white">
                     {g.coverImage ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={g.coverImage} alt="" className="h-full w-full object-cover" />
+                      <img loading="lazy" decoding="async" src={g.coverImage} alt="" className="h-full w-full object-cover" />
                     ) : <MessageCircle className="h-8 w-8 opacity-80" />}
                   </div>
                   <div className="flex flex-1 flex-col p-4">
