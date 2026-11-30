@@ -6,6 +6,7 @@ import { getApi } from '@/trpc/server';
 import { Badge } from '@/components/ui/primitives';
 
 export const revalidate = 600;
+const PER_PAGE = 48;
 
 export const metadata: Metadata = {
   title: 'Companies Hiring in the UAE',
@@ -13,9 +14,12 @@ export const metadata: Metadata = {
   alternates: { canonical: `${SITE.url}/companies` },
 };
 
-export default async function CompaniesPage() {
+export default async function CompaniesPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const api = await getApi();
-  const companies = await api.content.companiesList().catch(() => []);
+  const all = await api.content.companiesList().catch(() => []);
+  const pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
+  const page = Math.min(pages, Math.max(1, Number((await searchParams).page) || 1));
+  const companies = all.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12">
@@ -32,7 +36,7 @@ export default async function CompaniesPage() {
             <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-navy-50">
               {c.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={c.logoUrl} alt="" className="h-full w-full rounded-xl object-cover" />
+                <img loading="lazy" decoding="async" src={c.logoUrl} alt="" className="h-full w-full rounded-xl object-cover" />
               ) : (
                 <Building2 className="h-6 w-6 text-teal-600" />
               )}
@@ -49,6 +53,14 @@ export default async function CompaniesPage() {
           </Link>
         ))}
       </div>
+
+      {pages > 1 && (
+        <nav className="mt-8 flex items-center justify-center gap-3 text-sm" aria-label="Companies pages">
+          {page > 1 && <Link href={page === 2 ? '/companies' : `/companies?page=${page - 1}`} className="rounded-lg border bg-white px-4 py-2 font-semibold text-navy-800 hover:bg-navy-50">← Previous</Link>}
+          <span className="text-navy-700/60">Page {page} of {pages}</span>
+          {page < pages && <Link href={`/companies?page=${page + 1}`} className="rounded-lg border bg-white px-4 py-2 font-semibold text-navy-800 hover:bg-navy-50">Next →</Link>}
+        </nav>
+      )}
     </div>
   );
 }
