@@ -30,6 +30,19 @@ const EMPTY: Draft = {
 };
 
 const STEPS = ['Basics', 'Description', 'Compensation', 'Review'] as const;
+const DRAFT_KEY = 'ddots-post-job-draft';
+
+type PrevJob = Partial<Record<keyof Draft, unknown>> & { id: string; title: string; createdAt: Date | string };
+/** Copy a previous posting's fields into a fresh draft (status, slug, dates are not copied). */
+function draftFromJob(j: PrevJob): Draft {
+  const d = { ...EMPTY };
+  for (const k of Object.keys(EMPTY) as (keyof Draft)[]) {
+    const v = j[k];
+    if (v === null || v === undefined) continue;
+    (d as Record<string, unknown>)[k] = v;
+  }
+  return d;
+}
 
 export function PostJobForm() {
   const router = useRouter();
@@ -38,6 +51,30 @@ export function PostJobForm() {
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
   const { data: session, update } = useSession();
+  const canReuse = session?.user?.role === 'employer' || session?.user?.role === 'admin';
+  const previous = trpc.jobs.mine.useQuery(undefined, { enabled: canReuse, staleTime: 60_000 });
+
+  // Keep an in-progress draft in this browser so a refresh or lost connection doesn't wipe it.
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as Partial<Draft>;
+        if (saved && typeof saved.title === 'string' && (saved.title || saved.description)) {
+          setDraft({ ...EMPTY, ...saved });
+          toast.info('Your unfinished job post was restored.');
+        }
+      }
+    } catch { /* ignore */ }
+    setRestored(true);
+  }, []);
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      if (draft.title || draft.description) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    } catch { /* ignore */ }
+  }, [draft, restored]);
 
   // Pre-fill the contact email from the logged-in employer's account.
   useEffect(() => {
@@ -51,6 +88,7 @@ export function PostJobForm() {
   });
   const create = trpc.jobs.create.useMutation({
     onSuccess: async () => {
+      try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
       toast.success('Job submitted for review!');
       // First post auto-upgrades non-employers server-side — sync the session role so
       // middleware doesn't bounce them from /employer. Never downgrade an admin.
@@ -116,6 +154,22 @@ export function PostJobForm() {
       <div className="space-y-5 rounded-xl border bg-white p-6">
         {step === 0 && (
           <>
+            {(previous.data?.length ?? 0) > 0 && (
+              <Field label="Start from a previous job (optional)">
+                <Select
+                  value=""
+                  onChange={(e) => {
+                    const j = previous.data?.find((x) => x.id === e.target.value);
+                    if (j) { setDraft(draftFromJob(j as unknown as PrevJob)); toast.success('Copied — edit anything before submitting'); }
+                  }}
+                >
+                  <option value="">Choose one of your jobs to copy…</option>
+                  {previous.data!.slice(0, 30).map((j) => (
+                    <option key={j.id} value={j.id}>{j.title} — {new Date(j.createdAt).toLocaleDateString('en-AE')}</option>
+                  ))}
+                </Select>
+              </Field>
+            )}
             <Field label="Job title"><Input value={draft.title} onChange={(e) => set('title', e.target.value)} placeholder="e.g. Senior Accountant" /></Field>
             <div className="grid gap-5 sm:grid-cols-2">
               <Field label="Category"><Select value={draft.categorySlug} onChange={(e) => set('categorySlug', e.target.value)}>{CATEGORIES.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}</Select></Field>
