@@ -1,6 +1,7 @@
 import { db, jobs, auditLogs, notifications, eq, and, lt, sql } from '@ddots/db';
 import { slugify } from '@ddots/shared';
 import { pushToUser } from './realtime';
+import { enqueueSearchSync } from './queue';
 
 /** Create an in-app notification for a user (best-effort) + real-time ping when configured. */
 export async function notify(
@@ -78,6 +79,8 @@ export async function expireStaleJobs(): Promise<number> {
     .returning({ id: jobs.id, title: jobs.title, employerId: jobs.employerId });
 
   for (const j of stale) {
+    // Drop from search too, otherwise expired jobs keep showing up in search results.
+    await enqueueSearchSync({ type: 'delete', jobId: j.id }).catch(() => {});
     if (j.employerId) {
       await notify(j.employerId, 'job.expired', 'Your job posting expired', {
         body: `“${j.title}” has reached its expiry date and is no longer listed. Renew it to relist.`,
@@ -86,6 +89,19 @@ export async function expireStaleJobs(): Promise<number> {
     }
   }
   return stale.length;
+}
+
+/**
+ * One-time: cap every live job's expiry at posted + JOB_TTL_DAYS (never extends an earlier expiry).
+ * Jobs already older than that are then expired by the next expireStaleJobs() run.
+ */
+export async function applyJobTtlToLiveJobs(): Promise<number> {
+  const rows = await db
+    .update(jobs)
+    .set({ expiresAt: sql`LEAST(COALESCE(${jobs.expiresAt}, 'infinity'::timestamptz), COALESCE(${jobs.publishedAt}, ${jobs.createdAt}) + make_interval(days => ${sql.raw(String(JOB_TTL_DAYS))}))` })
+    .where(eq(jobs.status, 'active'))
+    .returning({ id: jobs.id });
+  return rows.length;
 }
 
 export async function audit(
