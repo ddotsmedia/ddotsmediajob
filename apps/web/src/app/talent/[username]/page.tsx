@@ -71,7 +71,7 @@ export default async function TalentProfilePage({ params }: { params: Promise<{ 
           <div className="h-28 w-28 shrink-0 overflow-hidden rounded-full bg-navy-50">
             {p.user?.image ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={p.user.image} alt={name} className="h-full w-full object-cover" />
+              <img decoding="async" src={p.user.image} alt={name} className="h-full w-full object-cover" />
             ) : (
               <div className="flex h-full w-full items-center justify-center text-3xl font-bold text-teal-600">{name.charAt(0)}</div>
             )}
