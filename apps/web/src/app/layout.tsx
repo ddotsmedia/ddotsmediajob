@@ -35,7 +35,6 @@ export const metadata: Metadata = {
   verification: { google: 'fiL1uWQdtfFe_yEmZhYLeak6z02DmgRo_FKjPcl_q3o' },
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'DdotsJobs' },
-  icons: { icon: '/logo-mark.png', apple: '/logo-mark.png' },
 };
 
 export const viewport: Viewport = {
