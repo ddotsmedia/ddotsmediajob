@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ['lucide-react'],
   },
   images: {
+    formats: ['image/avif', 'image/webp'],
+    minimumCacheTTL: 60 * 60 * 24 * 30, // optimised remote images (logos, covers) cached 30 days
     remotePatterns: [
       { protocol: 'https', hostname: '**.r2.cloudflarestorage.com' },
       { protocol: 'https', hostname: 'files.ddotsmediajobs.com' },
@@ -52,8 +54,14 @@ const nextConfig: NextConfig = {
       {
         // HTML/document responses must always revalidate so a deploy's new HTML
         // (referencing new hashed assets) is never served stale from a browser cache.
-        source: '/((?!_next/static|_next/image|favicon|.*\\.ico).*)',
+        // Excludes static images/icons, which get their own cache rule below.
+        source: '/((?!_next/static|_next/image|favicon|.*\\.(?:ico|png|jpg|jpeg|webp|avif|svg|gif)).*)',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }],
+      },
+      {
+        // Static images in /public (logos, icons) — not hashed, so cache 30 days rather than forever.
+        source: '/:all*(png|jpg|jpeg|webp|avif|svg|gif|ico)',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=86400' }],
       },
       {
         // Hashed build assets are immutable — cache hard so browsers fetch the

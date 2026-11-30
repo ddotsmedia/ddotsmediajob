@@ -92,7 +92,7 @@ export default async function TalentDirectoryPage({ searchParams }: { searchPara
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-navy-50 font-bold text-teal-600">
                       {c.image ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={c.image} alt="" className="h-full w-full object-cover" />
+                        <img loading="lazy" decoding="async" src={c.image} alt="" className="h-full w-full object-cover" />
                       ) : c.name.charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0">

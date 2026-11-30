@@ -14,9 +14,9 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: '#0f172a',
     theme_color: '#2a9aa4',
     icons: [
-      { src: '/logo-mark.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: '/logo-mark.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-      { src: '/logo.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icon/192', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icon/512', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icon/512', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
     shortcuts: [
       { name: 'Browse Jobs', short_name: 'Jobs', url: '/jobs' },

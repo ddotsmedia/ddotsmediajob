@@ -31,7 +31,7 @@ export default async function BlogPage() {
             <div className="aspect-[16/9] bg-gradient-to-br from-teal-500 to-navy-900">
               {post.coverUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={post.coverUrl} alt="" className="h-full w-full object-cover" />
+                <img loading="lazy" decoding="async" src={post.coverUrl} alt="" className="h-full w-full object-cover" />
               )}
             </div>
             <div className="flex flex-1 flex-col p-5">
