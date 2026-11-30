@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { expireStaleJobs } from '@ddots/api/lib/helpers';
+import { expireStaleJobs, ensureJobTtlBackfill } from '@ddots/api/lib/helpers';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,8 +19,9 @@ async function handle(req: Request): Promise<Response> {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   try {
+    const capped = await ensureJobTtlBackfill();
     const expired = await expireStaleJobs();
-    return NextResponse.json({ ok: true, expired });
+    return NextResponse.json({ ok: true, capped, expired });
   } catch (err) {
     console.error('[cron/expire-jobs] failed', err);
     return NextResponse.json({ error: 'Internal error' }, { status: 500 });
