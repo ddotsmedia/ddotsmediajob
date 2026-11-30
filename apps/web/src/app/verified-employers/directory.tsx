@@ -53,7 +53,7 @@ export function VerifiedDirectory() {
                   <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-navy-50">
                     {c.logoUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={c.logoUrl} alt="" className="h-full w-full rounded-lg object-cover" />
+                      <img loading="lazy" decoding="async" src={c.logoUrl} alt="" className="h-full w-full rounded-lg object-cover" />
                     ) : (
                       <Building2 className="h-5 w-5 text-teal-600" />
                     )}
