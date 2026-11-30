@@ -52,7 +52,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
           <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-white/10">
             {company.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={company.logoUrl} alt="" className="h-full w-full rounded-2xl object-cover" />
+              <img decoding="async" src={company.logoUrl} alt="" className="h-full w-full rounded-2xl object-cover" />
             ) : (
               <Building2 className="h-9 w-9 text-teal-400" />
             )}
@@ -128,7 +128,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
               {extras!.officePhotos.slice(0, 6).map((src, i) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img key={i} src={src} alt={`${company.name} office ${i + 1}`} className="aspect-video w-full rounded-lg object-cover" />
+                <img loading="lazy" decoding="async" key={i} src={src} alt={`${company.name} office ${i + 1}`} className="aspect-video w-full rounded-lg object-cover" />
               ))}
             </div>
           </div>
@@ -140,7 +140,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
             <div className="mt-3 flex gap-4">
               {extras.ceoPhoto && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={extras.ceoPhoto} alt={extras.ceoName ?? 'CEO'} className="h-14 w-14 shrink-0 rounded-full object-cover" />
+                <img loading="lazy" decoding="async" src={extras.ceoPhoto} alt={extras.ceoName ?? 'CEO'} className="h-14 w-14 shrink-0 rounded-full object-cover" />
               )}
               <div>
                 <Quote className="h-5 w-5 text-teal-300" />
@@ -174,7 +174,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-navy-50">
                     {c.logoUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={c.logoUrl} alt="" className="h-full w-full rounded-lg object-cover" />
+                      <img loading="lazy" decoding="async" src={c.logoUrl} alt="" className="h-full w-full rounded-lg object-cover" />
                     ) : (
                       <Building2 className="h-5 w-5 text-teal-600" />
                     )}
