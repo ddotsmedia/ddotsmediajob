@@ -1,4 +1,4 @@
-import { db, jobs, auditLogs, notifications, eq, and, lt, sql } from '@ddots/db';
+import { db, jobs, auditLogs, notifications, siteSettings, eq, and, lt, sql } from '@ddots/db';
 import { slugify } from '@ddots/shared';
 import { pushToUser } from './realtime';
 import { enqueueSearchSync } from './queue';
@@ -102,6 +102,17 @@ export async function applyJobTtlToLiveJobs(): Promise<number> {
     .where(eq(jobs.status, 'active'))
     .returning({ id: jobs.id });
   return rows.length;
+}
+
+/** Runs applyJobTtlToLiveJobs() once ever (site_settings flag). Safe to call from several processes. */
+export async function ensureJobTtlBackfill(): Promise<number | null> {
+  const key = `job_ttl_backfill_${JOB_TTL_DAYS}d`;
+  const done = await db.query.siteSettings.findFirst({ where: eq(siteSettings.key, key) });
+  if (done) return null;
+  const n = await applyJobTtlToLiveJobs();
+  await db.insert(siteSettings).values({ key, value: { jobs: n, at: new Date().toISOString() } }).onConflictDoNothing();
+  console.log(`[expire] capped expiry of ${n} live job(s) at posted + ${JOB_TTL_DAYS} days`);
+  return n;
 }
 
 export async function audit(

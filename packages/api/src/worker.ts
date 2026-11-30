@@ -25,7 +25,7 @@ import {
 import { formatSalary, CATEGORIES } from '@ddots/shared';
 import { QUEUE, bullConnection, getRedis, enqueueEmail, jobAlertsQueue, maintenanceQueue, type EmailJob, type SearchSyncJob, type AlertScanJob, type AiScoringJob, type MaintenanceJob, type JobEventJob, type WhapiImportJob } from './lib/queue';
 import { extractAndSaveDraft, sendWhapiText } from './lib/import';
-import { expireStaleJobs, applyJobTtlToLiveJobs, JOB_TTL_DAYS } from './lib/helpers';
+import { expireStaleJobs, ensureJobTtlBackfill } from './lib/helpers';
 import { sendEmailJob, sendAlertEmail } from './lib/email';
 import { ensureJobsCollection, upsertJobDocument, deleteJobDocument, jobToDocument } from './lib/typesense';
 import { ensureJobsIndex as ensureMeiliIndex, upsertJob as meiliUpsert, deleteJob as meiliDelete, jobRowToDoc } from './lib/meili';
@@ -379,20 +379,10 @@ async function expireTick() {
     console.error('[expire] tick failed:', err);
   }
 }
-// One-time backfill so jobs posted before the 7-day rule follow it too; a site_settings flag keeps it from re-running.
-const TTL_BACKFILL_KEY = `job_ttl_backfill_${JOB_TTL_DAYS}d`;
-async function ttlBackfillOnce() {
-  try {
-    const done = await db.query.siteSettings.findFirst({ where: eq(siteSettings.key, TTL_BACKFILL_KEY) });
-    if (done) return;
-    const n = await applyJobTtlToLiveJobs();
-    await db.insert(siteSettings).values({ key: TTL_BACKFILL_KEY, value: { jobs: n, at: new Date().toISOString() } }).onConflictDoNothing();
-    console.log(`[expire] capped expiry of ${n} live job(s) at posted + ${JOB_TTL_DAYS} days`);
-  } catch (err) {
-    console.error('[expire] ttl backfill failed:', err);
-  }
-}
-void ttlBackfillOnce().then(expireTick); // backfill (once), then expire on startup
+// One-time backfill (jobs posted before the 7-day rule), then expire on startup.
+void ensureJobTtlBackfill()
+  .catch((err) => console.error('[expire] ttl backfill failed:', err))
+  .then(expireTick);
 setInterval(() => void expireTick(), 60 * 60 * 1000); // hourly
 
 // ── Uptime monitor: ping /api/health every 5 min ─────────
