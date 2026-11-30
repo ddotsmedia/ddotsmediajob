@@ -66,7 +66,7 @@ export default async function HomePage() {
       '@type': 'Organization',
       name: SITE.name,
       url: SITE.url,
-      logo: `${SITE.url}/logo.png`,
+      logo: `${SITE.url}/icon/512`,
       description: SITE.description,
       contactPoint: {
         '@type': 'ContactPoint',
@@ -226,7 +226,7 @@ function LatestJobCard({ job }: { job: RecentJob }) {
       <div className="flex items-start gap-3">
         {job.company?.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={job.company.logoUrl} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+          <img loading="lazy" decoding="async" src={job.company.logoUrl} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
         ) : (
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-teal-100 bg-teal-50 text-xl">{getJobEmoji(job.title, job.categorySlug)}</span>
         )}
