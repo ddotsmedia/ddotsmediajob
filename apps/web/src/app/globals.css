@@ -141,6 +141,13 @@ select {
   -webkit-appearance: none;
   appearance: none;
 }
+/* ...but checkboxes and radios need their native look, or they render invisible. */
+input[type='checkbox'],
+input[type='radio'] {
+  -webkit-appearance: auto;
+  appearance: auto;
+  accent-color: #2a9aa4;
+}
 
 /* Accessibility: user-controlled text scaling (rem-based, scales whole UI). */
 html[data-font='1'] { font-size: 106.25%; }
