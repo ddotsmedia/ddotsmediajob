@@ -14,26 +14,25 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs' || process.env.NEXT_RUNTIME === 'edge') {
     await import('./sentry.server.config');
   }
-  if (process.env.NEXT_RUNTIME === 'nodejs' && process.env.NEXT_PHASE !== 'phase-production-build') {
-    void startJobExpiry();
-  }
-}
-
-// Job expiry also runs in the web process so it does not depend on the background worker being up:
-// one-time 7-day backfill, then expire stale jobs now and hourly. Idempotent, safe alongside the worker.
-async function startJobExpiry() {
-  const { ensureJobTtlBackfill, expireStaleJobs } = await import('@ddots/api/lib/helpers');
-  const tick = async () => {
-    try {
-      await ensureJobTtlBackfill();
-      const n = await expireStaleJobs();
-      if (n > 0) console.log(`[expire] web: expired ${n} stale job(s)`);
-    } catch (err) {
-      console.error('[expire] web tick failed:', err);
+  // Job expiry also runs in the web process so it does not depend on the background worker being up:
+  // one-time 7-day backfill, then expire stale jobs now and hourly. Idempotent, safe alongside the worker.
+  // The import must sit directly inside this NEXT_RUNTIME check so the edge build drops it.
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      const { ensureJobTtlBackfill, expireStaleJobs } = await import('@ddots/api/lib/helpers');
+      const tick = async () => {
+        try {
+          await ensureJobTtlBackfill();
+          const n = await expireStaleJobs();
+          if (n > 0) console.log(`[expire] web: expired ${n} stale job(s)`);
+        } catch (err) {
+          console.error('[expire] web tick failed:', err);
+        }
+      };
+      void tick();
+      setInterval(() => void tick(), 60 * 60 * 1000).unref();
     }
-  };
-  void tick();
-  setInterval(() => void tick(), 60 * 60 * 1000).unref();
+  }
 }
 
 // Forward nested React Server Component render errors to Sentry (Next 15).
