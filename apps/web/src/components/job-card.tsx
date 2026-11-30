@@ -77,7 +77,7 @@ export function JobCard({ job }: { job: JobCardData }) {
         {job.company?.logoUrl && !job.isAnonymous ? (
           <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg sm:h-10 sm:w-10">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={job.company.logoUrl} alt="" className="h-full w-full object-cover" />
+            <img loading="lazy" decoding="async" src={job.company.logoUrl} alt="" className="h-full w-full object-cover" />
           </div>
         ) : (
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-teal-100 bg-teal-50 text-xl sm:h-10 sm:w-10">
