@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Quote, MapPin, Clock, Lightbulb } from 'lucide-react';
 import { SITE } from '@ddots/shared';
-import { getApi } from '@/trpc/server';
+import { getPublicApi } from '@/trpc/server';
 
 export const revalidate = 300;
 
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function SuccessStoriesPage() {
-  const api = await getApi();
+  const api = await getPublicApi();
   const stories = await api.successStories.list().catch(() => [] as Awaited<ReturnType<typeof api.successStories.list>>);
 
   return (
