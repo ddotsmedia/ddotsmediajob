@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { categoryBySlug, emirateBySlug, formatSalary, SITE, EMIRATES } from '@ddots/shared';
-import { getApi } from '@/trpc/server';
+import { getPublicApi } from '@/trpc/server';
 import { JobCard } from '@/components/job-card';
 
 // 12 real job categories (excludes free-zone slugs) × 7 emirates = 84 SEO pages.
@@ -24,7 +24,7 @@ export function roleEmirateStaticParams(): { slug: string }[] {
 type JobRow = { id: string; salaryMin: number | null; salaryMax: number | null };
 
 async function load(category: string, emirate: string) {
-  const api = await getApi();
+  const api = await getPublicApi();
   const res = (await api.jobs
     .list({ category, emirate, sort: 'newest', page: 1, perPage: 24 } as never)
     .catch(() => ({ jobs: [], total: 0 }))) as { jobs: JobRow[]; total: number };
@@ -41,8 +41,8 @@ export async function roleEmirateMetadata(category: string, emirate: string): Pr
   const { total } = await load(category, emirate);
   const path = `/jobs/${category}-jobs-in-${emirate}`;
   return {
-    title: `${cat.name} Jobs in ${em.name} 2026 — ${total} Vacancies | DdotsMediaJobs`,
-    description: `Browse ${total} ${cat.name.toLowerCase()} jobs in ${em.name}. Visa-provided options, salaries shown, apply free in one click. Updated daily on DdotsMediaJobs.`,
+    title: `${cat.name} Jobs in ${em.name} 2026 — ${total > 0 ? `${total} ` : 'Latest '}Vacancies | DdotsMediaJobs`,
+    description: `${cat.name} jobs in ${em.name}: ${total > 0 ? `${total} live` : 'latest'} vacancies. Visa-provided options, salaries shown, apply free in one click. Updated daily on DdotsMediaJobs.`,
     alternates: { canonical: `${SITE.url}${path}` },
     openGraph: { title: `${cat.name} Jobs in ${em.name}`, url: `${SITE.url}${path}`, images: [`/api/og?title=${encodeURIComponent(`${cat.name} Jobs in ${em.name}`)}&subtitle=${encodeURIComponent(`${total} live vacancies`)}`] },
   };

@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     template: `%s | ${SITE.name}`,
   },
   description: SITE.description,
-  keywords: ['UAE jobs', 'Dubai jobs', 'Abu Dhabi jobs', 'job portal UAE', 'careers UAE', 'vacancies'],
+  keywords: ['jobs in UAE', 'jobs in Dubai', 'job vacancies in Dubai', 'jobs in Abu Dhabi', 'jobs in Sharjah', 'jobs in Ajman', 'jobs in Al Ain', 'UAE job vacancies 2026', 'urgent hiring Dubai', 'walk-in interview Dubai', 'part time jobs UAE', 'driver jobs UAE', 'visa provided jobs UAE', 'jobs for freshers UAE', 'WhatsApp job groups UAE', 'job portal UAE'],
   authors: [{ name: SITE.name }],
   // No title/description/url here: they would leak the homepage card into every page.
   // Pages set their own via ogMeta(); pages without it fall back to <title>/description.
