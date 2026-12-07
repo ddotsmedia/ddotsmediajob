@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { MapPin, Clock, CalendarDays } from 'lucide-react';
 import { emirateBySlug, categoryBySlug, formatSalary, SITE, EMIRATES } from '@ddots/shared';
-import { getApi } from '@/trpc/server';
+import { getPublicApi } from '@/trpc/server';
 import { Badge } from '@/components/ui/primitives';
 import { WhatsappApplyButton } from '@/components/whatsapp-apply-button';
 
@@ -27,7 +27,7 @@ function fmtDate(d: string | null): { day: string; mon: string; full: string } |
 
 export default async function WalkInPage({ searchParams }: { searchParams: Promise<{ emirate?: string }> }) {
   const { emirate } = await searchParams;
-  const api = await getApi();
+  const api = await getPublicApi();
   const jobs = await api.jobs.walkIns({ limit: 60, emirate: emirate || undefined }).catch(() => []);
 
   const jsonLd = {

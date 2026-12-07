@@ -8,9 +8,7 @@ import { SiteFooter } from '@/components/site-footer';
 import { PostJobFab } from '@/components/post-job-fab';
 import { AnnouncementBanner } from '@/components/announcement-banner';
 import { MobileBottomNav } from '@/components/mobile-bottom-nav';
-import { AccessibilityWidget } from '@/components/accessibility-widget';
-import { CompareBar } from '@/components/compare-bar';
-import { InstallPrompt } from '@/components/install-prompt';
+import { DeferredWidgets } from '@/components/deferred-widgets';
 import { ErrorBoundary } from '@/components/error-boundary';
 import './globals.css';
 
@@ -56,9 +54,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <SiteFooter />
           <MobileBottomNav />
           <PostJobFab />
-          <CompareBar />
-          <InstallPrompt />
-          <AccessibilityWidget />
+          <DeferredWidgets />
         </Providers>
         {process.env.NEXT_PUBLIC_UMAMI_ID && (
           <Script

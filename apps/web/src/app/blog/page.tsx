@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { timeAgo, SITE } from '@ddots/shared';
-import { getApi } from '@/trpc/server';
+import { getPublicApi } from '@/trpc/server';
 import { Badge } from '@/components/ui/primitives';
 
 export const revalidate = 600;
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function BlogPage() {
-  const api = await getApi();
+  const api = await getPublicApi();
   const posts = await api.content.blogList().catch(() => []);
 
   return (

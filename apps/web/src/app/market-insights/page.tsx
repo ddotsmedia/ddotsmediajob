@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { TrendingUp, Sparkles } from 'lucide-react';
 import { SITE, CATEGORIES, categoryBySlug, emirateBySlug } from '@ddots/shared';
-import { getApi } from '@/trpc/server';
+import { getPublicApi } from '@/trpc/server';
 import { HBars } from '@/components/admin/mini-bar';
 
 export const revalidate = 600;
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default async function MarketInsightsPage() {
-  const api = await getApi();
+  const api = await getPublicApi();
   const data = await api.content.marketInsights().catch(() => ({ trending: {} as Record<string, string[]>, byCategory: [], byEmirate: [], total: 0 }));
 
   const catBars = data.byCategory.map((d) => ({ label: categoryBySlug(d.label)?.name ?? d.label, value: d.value })).slice(0, 10);

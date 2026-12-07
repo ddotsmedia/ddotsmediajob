@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react';
 import { toast } from 'sonner';
 import { Camera, Loader2, User } from 'lucide-react';
 import { trpc } from '@/trpc/react';
+import { shrinkImage } from '@/lib/shrink-image';
 
 /** Profile photo uploader → Cloudflare R2, saved to the user record. */
 export function AvatarUpload() {
@@ -14,9 +15,11 @@ export function AvatarUpload() {
   const presign = trpc.jobseekers.presignAvatar.useMutation();
   const save = trpc.jobseekers.setAvatar.useMutation();
 
-  async function upload(file: File) {
-    if (file.size > 5_000_000) return toast.error('Image must be under 5 MB');
+  async function upload(original: File) {
     setBusy(true);
+    // Shown at 80px — store a 512px WebP instead of the full-size phone photo.
+    const file = await shrinkImage(original, 512);
+    if (file.size > 5_000_000) { setBusy(false); return toast.error('Image must be under 5 MB'); }
     try {
       const { uploadUrl, publicUrl } = await presign.mutateAsync({ filename: file.name, contentType: file.type });
       await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
