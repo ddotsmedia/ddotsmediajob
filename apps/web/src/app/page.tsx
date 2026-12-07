@@ -14,16 +14,17 @@ import { groupCount, membersLabel } from '@/config/platform-stats';
 import { EmployerCTA } from '@/components/home/employer-cta';
 import { WhatsAppSection } from '@/components/home/whatsapp-section';
 import { EmailAlerts } from '@/components/home/email-alerts';
+import { HomeSeo, HOME_FAQ } from '@/components/home/home-seo';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/primitives';
 
 export const revalidate = 300; // ISR — refresh stats/featured every 5 min
 
 export const metadata: Metadata = {
-  title: { absolute: 'UAE Jobs 2026 — Find Jobs in Dubai, Abu Dhabi & All Emirates' },
+  title: { absolute: 'Jobs in UAE 2026 — Job Vacancies in Dubai, Abu Dhabi & All Emirates' },
   description:
-    'Find jobs in UAE across Dubai, Abu Dhabi, Sharjah and all emirates. Browse driver, nurse, accountant, engineer jobs. Walk-in interviews, visa provided & urgent hiring. Free to apply. WhatsApp-powered job portal.',
-  keywords: ['UAE Jobs', 'Dubai Jobs', 'Jobs in UAE', 'Gulf Jobs', 'UAE Careers', 'UAE Vacancies'],
+    'Latest jobs in UAE and job vacancies in Dubai, Abu Dhabi, Sharjah, Ajman and all emirates. Driver, nurse, accountant, sales and engineer jobs, part-time and fresher roles, walk-in interviews, visa provided and urgent hiring. Free to apply via WhatsApp.',
+  keywords: ['jobs in UAE', 'jobs in Dubai', 'job vacancies in Dubai', 'job vacancies in UAE', 'jobs in Abu Dhabi', 'jobs in Sharjah', 'urgent job vacancies in Dubai', 'part time jobs in Dubai', 'jobs in Dubai for freshers', 'driver jobs in Dubai', 'UAE jobs 2026', 'Gulf jobs'],
   alternates: { canonical: SITE.url },
   openGraph: {
     type: 'website',
@@ -91,6 +92,11 @@ export default async function HomePage() {
         target: { '@type': 'EntryPoint', urlTemplate: `${SITE.url}/jobs?q={search_term_string}` },
         'query-input': 'required name=search_term_string',
       },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: HOME_FAQ.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
     },
   ];
 
@@ -207,6 +213,7 @@ export default async function HomePage() {
 
       <EmployerCTA />
       <WhatsAppSection />
+      <HomeSeo />
       <EmailAlerts />
     </>
   );

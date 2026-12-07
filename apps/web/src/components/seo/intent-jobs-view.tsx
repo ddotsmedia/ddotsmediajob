@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { SITE } from '@ddots/shared';
-import { getApi } from '@/trpc/server';
+import { getPublicApi } from '@/trpc/server';
 import { JobCard } from '@/components/job-card';
 
 export type IntentConfig = {
@@ -19,6 +19,9 @@ const POPULAR: { href: string; label: string }[] = [
   { href: '/jobs/urgent-hiring-uae', label: 'Urgent Hiring UAE' },
   { href: '/jobs/fresher-jobs-uae', label: 'Fresher Jobs UAE' },
   { href: '/jobs/part-time-jobs-uae', label: 'Part-Time Jobs UAE' },
+  { href: '/jobs/part-time-jobs-dubai', label: 'Part-Time Jobs Dubai' },
+  { href: '/jobs/fresher-jobs-dubai', label: 'Jobs in Dubai for Freshers' },
+  { href: '/jobs/urgent-job-vacancies-dubai', label: 'Urgent Vacancies Dubai' },
   { href: '/jobs/accommodation-provided-uae', label: 'Free Accommodation Jobs' },
   { href: '/jobs/visa-provided', label: 'Visa Provided Jobs' },
   { href: '/jobs/remote', label: 'Work From Home UAE' },
@@ -27,7 +30,7 @@ const POPULAR: { href: string; label: string }[] = [
 ];
 
 export async function IntentJobsView({ config }: { config: IntentConfig }) {
-  const api = await getApi();
+  const api = await getPublicApi();
   const res = (await api.jobs
     .list({ sort: 'newest', page: 1, perPage: 24, ...config.listInput } as never)
     .catch(() => ({ jobs: [], total: 0 }))) as { jobs: { id: string }[]; total: number };

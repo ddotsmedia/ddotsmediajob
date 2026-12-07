@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { EMIRATES, emirateBySlug, CATEGORIES, SITE } from '@ddots/shared';
-import { getApi } from '@/trpc/server';
+import { getPublicApi } from '@/trpc/server';
 import { JobCard } from '@/components/job-card';
 import { parseArea, areaStaticParams, areaMetadata, AreaView } from './areas';
 
@@ -22,8 +22,8 @@ export async function generateMetadata({ params }: { params: Promise<{ emirate: 
     return { title: 'Emirate not found' };
   }
   return {
-    title: `Jobs in ${emirate.name} 2026 — Live Vacancies`,
-    description: `Find the latest jobs in ${emirate.name}, UAE 2026. Driver, nurse, accountant, sales, IT and engineering vacancies. Visa-provided roles, apply free on ${SITE.name}.`,
+    title: `Jobs in ${emirate.name} 2026 — Job Vacancies in ${emirate.name}`,
+    description: `Latest job vacancies in ${emirate.name}, UAE 2026: urgent hiring, walk-in interviews, driver, nurse, accountant, sales, IT and engineering jobs. Visa-provided roles, apply free on ${SITE.name}.`,
     alternates: { canonical: `${SITE.url}/jobs-in/${slug}` },
   };
 }
@@ -49,7 +49,7 @@ export default async function EmiratePage({ params }: { params: Promise<{ emirat
     notFound();
   }
 
-  const api = await getApi();
+  const api = await getPublicApi();
   const { jobs, total } = await api.jobs
     .list({ emirate: slug, sort: 'newest', page: 1, perPage: 24 } as never)
     .catch(() => ({ jobs: [] as never[], total: 0 }));
