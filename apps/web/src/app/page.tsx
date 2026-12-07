@@ -15,6 +15,8 @@ import { EmployerCTA } from '@/components/home/employer-cta';
 import { WhatsAppSection } from '@/components/home/whatsapp-section';
 import { EmailAlerts } from '@/components/home/email-alerts';
 import { HomeSeo, HOME_FAQ } from '@/components/home/home-seo';
+import { EmirateGrid } from '@/components/home/emirate-grid';
+import { RecentlyViewed } from '@/components/recently-viewed';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/primitives';
 
@@ -196,6 +198,8 @@ export default async function HomePage() {
       </section>
 
       <CategoryGrid counts={stats.byCategory} subs={subsByParent} />
+      <EmirateGrid counts={stats.byEmirate} />
+      <div className="mx-auto max-w-7xl px-4"><RecentlyViewed className="pb-6" /></div>
 
       {/* ── Featured jobs ──────────────────────────────── */}
       {featured.length > 0 && (
