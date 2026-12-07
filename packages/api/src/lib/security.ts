@@ -98,7 +98,10 @@ export async function cached<T>(key: string, ttlSec: number, fetch: () => Promis
   let r: ReturnType<typeof getRedis> | null = null;
   try {
     r = getRedis();
-    const hit = await r.get(`cache:${key}`);
+    // Only use Redis when connected: with maxRetriesPerRequest null a command waits forever while
+    // Redis is down, which would hang the page (and the build) instead of failing open.
+    if (r.status !== 'ready') r = null;
+    const hit = r ? await r.get(`cache:${key}`) : null;
     if (hit) return JSON.parse(hit) as T;
   } catch {
     r = null; // Redis down → skip read, fetch fresh below
