@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect } from 'react';
+import { rememberJob } from '@/components/recently-viewed';
 
 /** Increments a job's view count once per browser session (sessionStorage dedup). */
-export function JobViewTracker({ slug }: { slug: string }) {
+export function JobViewTracker({ slug, title, company, emirate }: { slug: string; title?: string; company?: string; emirate?: string }) {
   useEffect(() => {
+    if (title) rememberJob({ slug, title, company, emirate });
     const key = `viewed:${slug}`;
     try {
       if (sessionStorage.getItem(key)) return;
@@ -19,6 +21,6 @@ export function JobViewTracker({ slug }: { slug: string }) {
     } catch {
       /* non-blocking */
     }
-  }, [slug]);
+  }, [slug, title, company, emirate]);
   return null;
 }
