@@ -4,7 +4,7 @@ import { ArrowRight, MapPin, Clock, Footprints, MessageCircle } from 'lucide-rea
 import type { inferRouterOutputs } from '@trpc/server';
 import type { AppRouter } from '@ddots/api';
 import { SITE, formatJobDate, isNew, formatSalary, categoryBySlug, emirateBySlug, getJobEmoji } from '@ddots/shared';
-import { getApi } from '@/trpc/server';
+import { getPublicApi } from '@/trpc/server';
 import { JobSearchBar } from '@/components/job-search-bar';
 import { JobCard, formatWalkinDate } from '@/components/job-card';
 import { JobTicker } from '@/components/job-ticker';
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
 const EMPTY_STATS = { byCategory: {} as Record<string, number>, byEmirate: {} as Record<string, number>, totalActive: 0, totalSeekers: 0 };
 
 export default async function HomePage() {
-  const api = await getApi();
+  const api = await getPublicApi();
   const results = await Promise.allSettled([
     api.jobs.stats().catch(() => EMPTY_STATS),
     api.jobs.featured({ limit: 6 }).catch(() => [] as Awaited<ReturnType<typeof api.jobs.featured>>),
