@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { emirateBySlug, employerName, SITE } from '@ddots/shared';
-import { getApi } from '@/trpc/server';
+import { getPublicApi } from '@/trpc/server';
 import { JobCard } from '@/components/job-card';
 
 type RolePage = { slug: string; q: string; role: string; emirate?: string; title?: string; description?: string; h1?: string };
@@ -50,6 +50,33 @@ const ROLE_PAGES: RolePage[] = [
   { slug: 'hotel-jobs-uae', q: 'hotel', role: 'Hotel', emirate: undefined },
   { slug: 'nanny-jobs-dubai', q: 'nanny', role: 'Nanny', emirate: 'dubai' },
   { slug: 'babysitter-jobs-uae', q: 'babysitter', role: 'Babysitter' },
+  // Keyword-research additions (Semrush UAE, Dec 2026).
+  { slug: 'driver-jobs-in-uae', q: 'driver', role: 'Driver' },
+  { slug: 'driver-jobs-in-sharjah', q: 'driver', role: 'Driver', emirate: 'sharjah' },
+  { slug: 'light-driver-jobs-dubai', q: 'light driver', role: 'Light Driver', emirate: 'dubai' },
+  { slug: 'nurse-jobs-in-sharjah', q: 'nurse', role: 'Nurse', emirate: 'sharjah' },
+  { slug: 'accountant-jobs-in-abu-dhabi', q: 'accountant', role: 'Accountant', emirate: 'abu-dhabi' },
+  { slug: 'accountant-jobs-in-sharjah', q: 'accountant', role: 'Accountant', emirate: 'sharjah' },
+  { slug: 'receptionist-jobs-in-abu-dhabi', q: 'receptionist', role: 'Receptionist', emirate: 'abu-dhabi' },
+  { slug: 'civil-engineer-jobs-abu-dhabi', q: 'civil engineer', role: 'Civil Engineer', emirate: 'abu-dhabi' },
+  { slug: 'office-boy-jobs-dubai', q: 'office boy', role: 'Office Boy', emirate: 'dubai' },
+  { slug: 'medical-coding-jobs-uae', q: 'medical coding', role: 'Medical Coding' },
+  { slug: 'teaching-jobs-in-abu-dhabi', q: 'teacher', role: 'Teaching', emirate: 'abu-dhabi' },
+  { slug: 'housemaid-jobs-dubai', q: 'housemaid', role: 'Housemaid', emirate: 'dubai' },
+  { slug: 'cleaner-jobs-dubai', q: 'cleaner', role: 'Cleaner', emirate: 'dubai' },
+  { slug: 'cashier-jobs-dubai', q: 'cashier', role: 'Cashier', emirate: 'dubai' },
+  { slug: 'salesman-jobs-dubai', q: 'salesman', role: 'Salesman', emirate: 'dubai' },
+  { slug: 'waiter-jobs-dubai', q: 'waiter', role: 'Waiter', emirate: 'dubai' },
+  { slug: 'barista-jobs-dubai', q: 'barista', role: 'Barista', emirate: 'dubai' },
+  { slug: 'mechanic-jobs-uae', q: 'mechanic', role: 'Mechanic' },
+  { slug: 'ac-technician-jobs-dubai', q: 'ac technician', role: 'AC Technician', emirate: 'dubai' },
+  { slug: 'admin-assistant-jobs-dubai', q: 'admin assistant', role: 'Admin Assistant', emirate: 'dubai' },
+  { slug: 'secretary-jobs-dubai', q: 'secretary', role: 'Secretary', emirate: 'dubai' },
+  { slug: 'storekeeper-jobs-uae', q: 'storekeeper', role: 'Storekeeper' },
+  { slug: 'it-support-jobs-dubai', q: 'it support', role: 'IT Support', emirate: 'dubai' },
+  { slug: 'dental-assistant-jobs-dubai', q: 'dental assistant', role: 'Dental Assistant', emirate: 'dubai' },
+  { slug: 'caregiver-jobs-uae', q: 'caregiver', role: 'Caregiver' },
+  { slug: 'procurement-jobs-dubai', q: 'procurement', role: 'Procurement', emirate: 'dubai' },
   // High-traffic SEO landing pages with hand-written meta.
   { slug: 'nurse-jobs-uae', q: 'nurse', role: 'Nurse',
     title: 'Nurse Jobs in UAE 2026 — DHA/MOH/HAAD Vacancies | DdotsMediaJobs',
@@ -81,7 +108,7 @@ type JobRow = {
   company?: { name: string | null } | null;
 };
 async function load(p: RolePage) {
-  const api = await getApi();
+  const api = await getPublicApi();
   const res = (await api.jobs
     .list({ q: p.q, emirate: p.emirate, sort: 'newest', page: 1, perPage: 24 } as never)
     .catch(() => ({ jobs: [], total: 0 }))) as { jobs: JobRow[]; total: number };
@@ -95,8 +122,8 @@ export async function rolePageMetadata(p: RolePage): Promise<Metadata> {
   const { total } = await load(p);
   const em = emName(p);
   return {
-    title: { absolute: p.title ?? `${p.role} Jobs in ${em} 2026 — ${total} Vacancies | DdotsMediaJobs` },
-    description: p.description ?? `Browse ${total} ${p.role.toLowerCase()} jobs in ${em}. Latest vacancies, salaries shown, visa-provided options. Apply free on DdotsMediaJobs.`,
+    title: { absolute: p.title ?? `${p.role} Jobs in ${em} 2026 — ${total > 0 ? `${total} ` : 'Latest '}Vacancies | DdotsMediaJobs` },
+    description: p.description ?? `${p.role} jobs in ${em}: ${total > 0 ? `${total} live` : 'latest'} ${p.role.toLowerCase()} vacancies, urgent hiring and walk-in interviews. Salaries shown, visa-provided options. Apply free on DdotsMediaJobs.`,
     alternates: { canonical: `${SITE.url}/jobs/${p.slug}` },
   };
 }
@@ -146,7 +173,7 @@ export async function RolePageView({ page }: { page: RolePage }) {
       <div className="border-b bg-navy-900 py-10">
         <div className="mx-auto max-w-7xl px-4">
           <nav className="text-xs text-navy-100/60"><Link href="/" className="hover:text-teal-400">Home</Link> › <Link href="/jobs" className="hover:text-teal-400">Jobs</Link> › <span>{page.role} in {em}</span></nav>
-          <h1 className="mt-2 font-display text-2xl font-bold text-white sm:text-3xl md:text-4xl">{page.h1 ?? `${page.role} Jobs in ${em} 2026 — ${total} Vacancies`}</h1>
+          <h1 className="mt-2 font-display text-2xl font-bold text-white sm:text-3xl md:text-4xl">{page.h1 ?? `${page.role} Jobs in ${em} 2026${total > 0 ? ` — ${total} Vacancies` : ''}`}</h1>
           <p className="mt-2 max-w-2xl text-navy-100/80">Latest {page.role.toLowerCase()} vacancies in {em}, updated daily. Apply free in one click, via WhatsApp, or by email.</p>
         </div>
       </div>
