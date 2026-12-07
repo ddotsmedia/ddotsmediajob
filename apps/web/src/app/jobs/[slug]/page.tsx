@@ -206,7 +206,7 @@ export default async function JobDetailPage({ params }: Props) {
 
   return (
     <div className="bg-navy-50/30">
-      <JobViewTracker slug={job.slug} />
+      <JobViewTracker slug={job.slug} title={job.title} company={employer} emirate={emirate?.name} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }} />
 
