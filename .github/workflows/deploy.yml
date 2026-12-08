@@ -70,8 +70,9 @@ jobs:
             set -euo pipefail
             cd /opt/ddotsmediajobs
             git fetch origin main
-            # Abort (never wipe) if source files have local edits; build output and generated next-env.d.ts are ignored
-            if [ -n "$(git status --porcelain -- ':!apps/web/.next-old' ':!test-results' ':!apps/web/next-env.d.ts')" ]; then
+            # Abort (never wipe) if source files have local edits; build output (incl. a failed build's
+            # .next-staging, which deploy-atomic.sh recreates) and generated next-env.d.ts are ignored
+            if [ -n "$(git status --porcelain -- ':!apps/web/.next-old' ':!apps/web/.next-staging' ':!test-results' ':!apps/web/next-env.d.ts')" ]; then
               echo "ABORT: uncommitted source changes on VPS - resolve manually, nothing was changed"; git status --short | head -30; exit 1
             fi
             git checkout -q main || { echo "ABORT: cannot switch to main"; exit 1; }

@@ -39,4 +39,5 @@ apps/web/.env.production*
 
 # Build output and test artifacts (not source)
 apps/web/.next-old/
+apps/web/.next-staging/
 test-results/

@@ -35,6 +35,10 @@ Key facts:
 - [Salary guide](${u('/salary-guide')})
 - [UAE jobs market insights](${u('/market-insights')})
 - [Visa guide](${u('/visa-guide')})
+- [How to find a job in UAE](${u('/resources/how-to-find-a-job-in-uae')})
+- [Getting a job on a visit visa](${u('/resources/job-on-visit-visa-uae')})
+- [UAE government jobs guide](${u('/resources/government-jobs-uae')})
+- [All career resources](${u('/resources')})
 - [Career blog](${u('/blog')})
 - [Post a job (employers)](${u('/post-a-job')})
 
