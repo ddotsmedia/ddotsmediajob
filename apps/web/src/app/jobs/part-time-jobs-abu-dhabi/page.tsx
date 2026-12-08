@@ -4,7 +4,7 @@ import { IntentJobsView, type IntentConfig } from '@/components/seo/intent-jobs-
 
 export const revalidate = 3600;
 export const metadata: Metadata = {
-  title: { absolute: "Part Time Jobs in Abu Dhabi 2026 \u2014 Flexible Vacancies | DdotsMediaJobs" },
+  title: { absolute: "Part Time Jobs in Abu Dhabi 2026 — Flexible Vacancies" },
   description: "Part time jobs in Abu Dhabi and Al Ain: hourly, evening and weekend roles in retail, hospitality, tutoring and admin. Apply free.",
   alternates: { canonical: `${SITE.url}/jobs/part-time-jobs-abu-dhabi` },
 };
