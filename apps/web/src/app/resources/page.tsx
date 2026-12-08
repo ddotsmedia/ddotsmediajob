@@ -17,6 +17,7 @@ const GUIDES: Item[] = [
   { href: '/resources/government-jobs-uae', title: 'UAE Government Jobs', desc: 'Official portals and how to apply.', icon: Landmark },
   { href: '/visa-guide', title: 'UAE Visa Guide 2026', desc: 'Work, jobseeker, Golden and Green visas explained.', icon: FileText },
   { href: '/resources/labour-rights', title: 'Labour Rights Guide', desc: 'Unpaid salary, termination, gratuity — what to do.', icon: Scale },
+  { href: '/resources/medical-licence-uae', title: 'Medical Licences: DHA, DOH, MOHAP', desc: 'How health professionals get licensed, from official sources.', icon: ShieldCheck },
   { href: '/resources/uae-labour-law', title: 'UAE Labour Law 2026', desc: 'Hours, probation, leave, overtime and gratuity.', icon: Scale },
   { href: '/resources/mohre-complaint', title: 'File a MOHRE Complaint', desc: 'Step-by-step guide for unpaid salary and gratuity.', icon: Scale },
   { href: '/resources/unemployment-insurance-uae', title: 'Unemployment Insurance (ILOE)', desc: 'Cost, eligibility and how to claim.', icon: ShieldCheck },
