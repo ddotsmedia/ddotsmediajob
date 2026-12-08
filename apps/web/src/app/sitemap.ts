@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next';
-import { db, jobs, blogPosts, eq, desc, and, or, isNull, gt } from '@ddots/db';
-import { CATEGORIES, EMIRATES, SITE } from '@ddots/shared';
+import { db, jobs, blogPosts, communityQa, eq, desc, and, or, isNull, gt, gte } from '@ddots/db';
+import { CATEGORIES, EMIRATES, PROFESSIONS, SITE } from '@ddots/shared';
 import { rolePageStaticParams } from './jobs/[slug]/role-jobs';
 import { areaStaticParams } from './jobs-in/[emirate]/areas';
 
@@ -73,7 +73,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }));
 
-  const [activeJobs, posts, comps] = await Promise.all([
+  const [activeJobs, posts, comps, threads] = await Promise.all([
     db.query.jobs.findMany({
       // Same rule as the public listings: active and not past expiry.
       where: and(eq(jobs.status, 'active'), or(isNull(jobs.expiresAt), gt(jobs.expiresAt, new Date()))),
@@ -86,7 +86,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       columns: { slug: true, updatedAt: true },
     }).catch(() => []),
     db.query.companies.findMany({ columns: { slug: true } }).catch(() => []),
+    // Forum threads with at least one answer (unanswered threads are thin content).
+    db.query.communityQa.findMany({
+      where: and(eq(communityQa.isApproved, true), gte(communityQa.answerCount, 1)),
+      columns: { slug: true, createdAt: true },
+      orderBy: [desc(communityQa.createdAt)],
+      limit: 5000,
+    }).catch(() => []),
   ]);
+
+  const professionRoutes: MetadataRoute.Sitemap = [
+    { url: `${base}/professionals`, changeFrequency: 'daily', priority: 0.7 },
+    ...PROFESSIONS.map((p) => ({ url: `${base}/professionals/${p.slug}`, changeFrequency: 'daily' as const, priority: 0.8 })),
+  ];
+  const threadRoutes: MetadataRoute.Sitemap = threads.map((t) => ({ url: `${base}/community/qa/${t.slug}`, lastModified: t.createdAt, changeFrequency: 'weekly', priority: 0.5 }));
 
   const jobRoutes: MetadataRoute.Sitemap = activeJobs.map((j) => ({
     url: `${base}/jobs/${j.slug}`,
@@ -136,5 +149,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
-  return [...staticRoutes, ...toolRoutes, ...categoryRoutes, ...emirateRoutes, ...areaRoutes, ...roleEmirateRoutes, ...roleJobRoutes, ...salaryRoutes, ...interviewRoutes, ...jobRoutes, ...blogRoutes, ...companyRoutes];
+  return [...staticRoutes, ...toolRoutes, ...categoryRoutes, ...emirateRoutes, ...areaRoutes, ...roleEmirateRoutes, ...roleJobRoutes, ...salaryRoutes, ...interviewRoutes, ...jobRoutes, ...blogRoutes, ...companyRoutes, ...professionRoutes, ...threadRoutes];
 }
