@@ -54,6 +54,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/resources/government-jobs-uae',
     '/resources/labour-rights',
     '/resources/uae-labour-law',
+    '/resources/medical-licence-uae',
     '/resources/mohre-complaint',
     '/resources/unemployment-insurance-uae',
     '/tools/gratuity-calculator',
