@@ -52,6 +52,7 @@ export function SiteFooter() {
         <FooterCol title="Community">
           <FooterLink href="/community">Community Forum</FooterLink>
           <FooterLink href="/community/qa">Q&amp;A</FooterLink>
+          <FooterLink href="/professionals">Professional Forums</FooterLink>
           <FooterLink href="/community/profession/healthcare">Healthcare Community</FooterLink>
           <FooterLink href="/community/profession/it">IT Community</FooterLink>
           <FooterLink href="/community/mentors">Find a Mentor</FooterLink>
