@@ -57,7 +57,7 @@ const g: Guide = {
 };
 
 export const metadata: Metadata = {
-  title: { absolute: 'Can I Get a Job in UAE on a Visit Visa? 2026 Guide | DdotsMediaJobs' },
+  title: { absolute: 'Can I Get a Job in UAE on a Visit Visa? 2026 Guide' },
   description: g.intro,
   alternates: { canonical: `${SITE.url}${g.path}` },
 };
