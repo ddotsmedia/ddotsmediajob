@@ -57,7 +57,7 @@ const g: Guide = {
 };
 
 export const metadata: Metadata = {
-  title: { absolute: 'UAE Government Jobs 2026 — How to Apply in Dubai & Abu Dhabi | DdotsMediaJobs' },
+  title: { absolute: 'UAE Government Jobs 2026 — How to Apply' },
   description: g.intro,
   alternates: { canonical: `${SITE.url}${g.path}` },
 };
