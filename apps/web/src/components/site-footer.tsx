@@ -98,6 +98,8 @@ export function SiteFooter() {
             <HLink href="/jobs/freezone">Free Zone Jobs</HLink>
             <HLink href="/resources/relocation-advisor">Relocation Advisor</HLink>
             <HLink href="/resources/labour-rights">Labour Rights</HLink>
+            <HLink href="/resources/how-to-find-a-job-in-uae">How to Find a Job in UAE</HLink>
+            <HLink href="/resources">All Resources</HLink>
             <HLink href="/tools/career-transition">Career Transition</HLink>
             <HLink href="/tools/negotiation-simulator">Negotiation Simulator</HLink>
             <HLink href="/events">Hiring Events</HLink>

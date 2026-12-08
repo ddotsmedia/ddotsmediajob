@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { RecentlyViewed } from '@/components/recently-viewed';
 import { jobFilterSchema, computeMatchScore } from '@ddots/shared';
 import { auth } from '@ddots/auth';
 import { getApi } from '@/trpc/server';
@@ -92,6 +93,11 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
               <Link href="/jobs" className="mt-4 inline-block text-sm font-semibold text-teal-600 hover:underline">
                 Clear filters
               </Link>
+              <div className="mt-6 flex flex-wrap justify-center gap-2 text-sm">
+                {([['/walk-in-interviews', 'Walk-in interviews'], ['/jobs/urgent-hiring-uae', 'Urgent hiring'], ['/jobs/visa-provided', 'Visa provided'], ['/whatsapp-groups', 'WhatsApp job groups'], ['/resources/how-to-find-a-job-in-uae', 'Job search guide']] as const).map(([href, label]) => (
+                  <Link key={href} href={href} className="rounded-full border px-3 py-1 text-navy-700 hover:border-teal-500 hover:text-teal-700">{label}</Link>
+                ))}
+              </div>
             </div>
           ) : (
             <div className="grid gap-4 xl:grid-cols-2">
@@ -102,6 +108,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
           )}
 
           <Pagination page={page} totalPages={totalPages} makeHref={makeHref} />
+          <RecentlyViewed className="mt-10" />
         </div>
       </div>
     </div>

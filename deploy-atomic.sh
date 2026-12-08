@@ -32,7 +32,13 @@ rm -rf "$WEB/.next-staging"
 # Run next directly (packages export raw TS via transpilePackages — no ^build needed) so
 # turbo can't cache-replay or mis-key the distDir override. On failure `set -e` aborts here,
 # BEFORE the swap, leaving the live .next untouched and the lock released on exit.
-( cd "$WEB" && NEXT_BUILD_DIR=.next-staging pnpm exec next build )
+# One retry for transient network failures (e.g. the Google Fonts download during build).
+if ! ( cd "$WEB" && NEXT_BUILD_DIR=.next-staging pnpm exec next build ); then
+  echo "⚠ build failed — retrying once in 30s"
+  sleep 30
+  rm -rf "$WEB/.next-staging"
+  ( cd "$WEB" && NEXT_BUILD_DIR=.next-staging pnpm exec next build )
+fi
 
 # A complete build must have these manifests; bail (non-zero) if the build was partial.
 test -f "$WEB/.next-staging/prerender-manifest.json" || { echo "✗ staging build incomplete"; exit 1; }
