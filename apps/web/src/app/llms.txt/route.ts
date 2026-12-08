@@ -39,6 +39,7 @@ Key facts:
 - [Getting a job on a visit visa](${u('/resources/job-on-visit-visa-uae')})
 - [UAE government jobs guide](${u('/resources/government-jobs-uae')})
 - [UAE labour law guide](${u('/resources/uae-labour-law')})
+- [Medical licences in UAE: DHA, DOH (HAAD), MOHAP](${u('/resources/medical-licence-uae')})
 - [How to file a MOHRE complaint](${u('/resources/mohre-complaint')})
 - [UAE unemployment insurance (ILOE)](${u('/resources/unemployment-insurance-uae')})
 - [UAE gratuity calculator](${u('/tools/gratuity-calculator')})
