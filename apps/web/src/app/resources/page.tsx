@@ -4,7 +4,7 @@ import { BookOpen, Calculator, FileText, Scale, Plane, Landmark, Search, ShieldC
 import { SITE } from '@ddots/shared';
 
 export const metadata: Metadata = {
-  title: { absolute: 'UAE Career Resources — Guides, Tools & Calculators | DdotsMediaJobs' },
+  title: { absolute: 'UAE Career Resources — Guides, Tools & Calculators' },
   description: 'Free UAE career resources: how to find a job in UAE, visit visa and government job guides, CV builder, ATS checker, salary and gratuity calculators, labour rights and visa guides.',
   alternates: { canonical: `${SITE.url}/resources` },
 };
