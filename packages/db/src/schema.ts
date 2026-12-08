@@ -1490,9 +1490,15 @@ export const communityQa = pgTable(
     answerCount: integer('answer_count').default(0).notNull(),
     isAnswered: boolean('is_answered').default(false).notNull(),
     isApproved: boolean('is_approved').default(true).notNull(),
+    // Profession forums (migration 0060)
+    professionSlug: varchar('profession_slug', { length: 40 }),
+    topic: varchar('topic', { length: 30 }),
+    details: text('details'),
+    acceptedAnswerId: uuid('accepted_answer_id'),
+    reportCount: integer('report_count').default(0).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [uniqueIndex('qa_slug_idx').on(t.slug), index('qa_category_idx').on(t.categorySlug)],
+  (t) => [uniqueIndex('qa_slug_idx').on(t.slug), index('qa_category_idx').on(t.categorySlug), index('qa_profession_idx').on(t.professionSlug, t.createdAt)],
 );
 
 export const communityQaAnswers = pgTable(
@@ -1504,9 +1510,24 @@ export const communityQaAnswers = pgTable(
     answer: text('answer').notNull(),
     upvotes: integer('upvotes').default(0).notNull(),
     isAccepted: boolean('is_accepted').default(false).notNull(),
+    reportCount: integer('report_count').default(0).notNull(),
+    isHidden: boolean('is_hidden').default(false).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('qaans_question_idx').on(t.questionId)],
+);
+
+/** One vote / one report per user per question or answer (target_id is either). */
+export const communityQaReactions = pgTable(
+  'community_qa_reactions',
+  {
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    targetId: uuid('target_id').notNull(),
+    kind: varchar('kind', { length: 10 }).notNull(), // 'vote' | 'report'
+    reason: varchar('reason', { length: 40 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.targetId, t.kind] })],
 );
 
 export const salaryPolls = pgTable(
