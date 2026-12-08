@@ -4,7 +4,7 @@ import { IntentJobsView, type IntentConfig } from '@/components/seo/intent-jobs-
 
 export const revalidate = 3600;
 export const metadata: Metadata = {
-  title: { absolute: "Urgent Job Vacancies in Dubai 2026 \u2014 Immediate Hiring | DdotsMediaJobs" },
+  title: { absolute: "Urgent Job Vacancies in Dubai 2026 — Immediate Hiring" },
   description: "Urgent job vacancies in Dubai with immediate joining: drivers, sales, hospitality, security, cleaners and technicians. Apply today via WhatsApp.",
   alternates: { canonical: `${SITE.url}/jobs/urgent-job-vacancies-dubai` },
 };
