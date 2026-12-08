@@ -372,30 +372,49 @@ export const adminRouter = router({
 
   /** User management. */
   users: adminProcedure
-    .input(z.object({ q: z.string().optional(), page: z.number().min(1).default(1) }))
+    .input(z.object({
+      q: z.string().max(120).optional(),
+      role: z.enum(['jobseeker', 'employer', 'admin', 'volunteer']).optional(),
+      status: z.enum(['active', 'banned']).optional(),
+      page: z.number().int().min(1).default(1),
+    }))
     .query(async ({ ctx, input }) => {
-      const where = input.q ? sql`${users.email} ILIKE ${'%' + input.q + '%'}` : undefined;
-      const rows = await ctx.db.query.users.findMany({
-        where,
-        orderBy: [desc(users.createdAt)],
-        limit: 25,
-        offset: (input.page - 1) * 25,
-        columns: { id: true, name: true, email: true, role: true, isBanned: true, createdAt: true },
-      });
-      return rows;
+      const PER = 25;
+      const conds = [];
+      if (input.q?.trim()) {
+        const like = `%${input.q.trim()}%`;
+        conds.push(sql`(${users.email} ILIKE ${like} OR ${users.name} ILIKE ${like})`);
+      }
+      if (input.role) conds.push(eq(users.role, input.role));
+      if (input.status) conds.push(eq(users.isBanned, input.status === 'banned'));
+      const where = conds.length ? and(...conds) : undefined;
+      const [rows, totalRow] = await Promise.all([
+        ctx.db.query.users.findMany({
+          where,
+          orderBy: [desc(users.createdAt)],
+          limit: PER,
+          offset: (input.page - 1) * PER,
+          columns: { id: true, name: true, email: true, role: true, isBanned: true, createdAt: true, lastLoginAt: true },
+        }),
+        ctx.db.select({ v: count() }).from(users).where(where),
+      ]);
+      const total = Number(totalRow[0]?.v ?? 0);
+      return { rows, total, page: input.page, pages: Math.max(1, Math.ceil(total / PER)), me: ctx.session.user.id };
     }),
 
   setUserBan: adminProcedure
     .input(z.object({ userId: z.string().uuid(), banned: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
+      if (input.userId === ctx.session.user.id) throw new TRPCError({ code: 'BAD_REQUEST', message: 'You cannot ban your own account.' });
       await ctx.db.update(users).set({ isBanned: input.banned }).where(eq(users.id, input.userId));
       await audit(ctx.session.user.id, 'user.ban', 'user', input.userId, { banned: input.banned });
       return { ok: true };
     }),
 
   setUserRole: adminProcedure
-    .input(z.object({ userId: z.string().uuid(), role: z.enum(['jobseeker', 'employer', 'admin']) }))
+    .input(z.object({ userId: z.string().uuid(), role: z.enum(['jobseeker', 'employer', 'admin', 'volunteer']) }))
     .mutation(async ({ ctx, input }) => {
+      if (input.userId === ctx.session.user.id && input.role !== 'admin') throw new TRPCError({ code: 'BAD_REQUEST', message: 'You cannot remove your own admin role.' });
       await ctx.db.update(users).set({ role: input.role }).where(eq(users.id, input.userId));
       await audit(ctx.session.user.id, 'user.role', 'user', input.userId, { role: input.role });
       return { ok: true };
