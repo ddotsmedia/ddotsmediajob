@@ -74,6 +74,8 @@ export async function rateLimit(
 ): Promise<{ ok: boolean; retryAfter: number }> {
   try {
     const r = getRedis();
+    // Fail open while Redis is not connected: commands would otherwise queue forever (maxRetriesPerRequest null).
+    if (r.status !== 'ready') return { ok: true, retryAfter: 0 };
     const k = `rl:${key}`;
     const n = await r.incr(k);
     if (n === 1) await r.expire(k, windowSec);

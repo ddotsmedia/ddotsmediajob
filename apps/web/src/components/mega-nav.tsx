@@ -71,7 +71,7 @@ export const MENU: Tab[] = [
         { label: 'Browse All 76 Groups', href: '/whatsapp-groups' }, { label: 'Healthcare Groups', href: '/whatsapp-groups' }, { label: 'IT & Tech Groups', href: '/whatsapp-groups' }, { label: 'Driving Groups', href: '/whatsapp-groups' }, { label: 'Finance Groups', href: '/whatsapp-groups' }, { label: 'Join a Group', href: '/whatsapp-groups' },
       ] },
       { header: 'Connect', links: [
-        { label: 'Community Forum', href: '/community' }, { label: 'Community Q&A', href: '/community/qa' }, { label: 'Find a Mentor', href: '/community/mentors' }, { label: 'Become a Mentor', href: '/community/become-mentor' }, { label: 'Success Stories', href: '/success-stories' }, { label: 'Volunteer Portal', href: '/volunteer' },
+        { label: 'Professional Forums', href: '/professionals' }, { label: 'Community Forum', href: '/community' }, { label: 'Community Q&A', href: '/community/qa' }, { label: 'Find a Mentor', href: '/community/mentors' }, { label: 'Become a Mentor', href: '/community/become-mentor' }, { label: 'Success Stories', href: '/success-stories' }, { label: 'Volunteer Portal', href: '/volunteer' },
       ] },
       { header: 'Events & More', links: [
         { label: 'Upcoming Events', href: '/community/events' }, { label: 'Community Leaderboard', href: '/community/leaderboard' }, { label: 'Salary Polls', href: '/community' }, { label: 'Anti-Scam Checker', href: '/tools/job-scam-checker' }, { label: 'Refer & Earn', href: '/dashboard/invite' }, { label: 'Newsletter', href: '/community' },

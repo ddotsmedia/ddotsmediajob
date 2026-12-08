@@ -11,6 +11,7 @@ import {
   referrals,
   communityQa,
   communityQaAnswers,
+  communityQaReactions,
   salaryPolls,
   salaryPollResponses,
   mentorProfiles,
@@ -26,14 +27,30 @@ import {
   gte,
   count,
 } from '@ddots/db';
-import { slugify, formatSalary, emirateBySlug } from '@ddots/shared';
+import { slugify, formatSalary, emirateBySlug, PROFESSION_SLUGS, FORUM_TOPIC_SLUGS } from '@ddots/shared';
 import { router, publicProcedure, protectedProcedure, adminProcedure } from '../trpc';
 import { structured, MODEL_FAST } from '../lib/anthropic';
-import { wrapUserContent } from '../lib/security';
+import { wrapUserContent, enforceRateLimit } from '../lib/security';
 import { notify } from '../lib/helpers';
 
 function groupSlug(g: { slug: string | null; name: string }) {
   return g.slug ?? slugify(g.name);
+}
+
+/** Strip phone numbers, emails and links from public forum posts (anti-scam / privacy). */
+function scrubContact(text: string) {
+  return text
+    .replace(/\+?\d[\d\s-]{7,}\d/g, '[removed]')
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[removed]')
+    .replace(/\b(?:https?:\/\/|www\.)\S+/gi, '[link removed]');
+}
+
+const REPORT_HIDE_THRESHOLD = 3;
+
+/** Record a vote/report once per user per post. Returns true only the first time. */
+async function react(db: typeof import('@ddots/db').db, userId: string, targetId: string, kind: 'vote' | 'report', reason?: string) {
+  const rows = await db.insert(communityQaReactions).values({ userId, targetId, kind, reason }).onConflictDoNothing().returning({ t: communityQaReactions.targetId });
+  return rows.length > 0;
 }
 
 export const communityHubRouter = router({
@@ -194,48 +211,139 @@ export const communityHubRouter = router({
 
   // ── Phase 5: Q&A ────────────────────────────────────────
   createQuestion: protectedProcedure
-    .input(z.object({ categorySlug: z.string().max(40).optional(), question: z.string().min(20).max(300), isAnonymous: z.boolean().default(false) }))
+    .input(z.object({
+      categorySlug: z.string().max(40).optional(),
+      professionSlug: z.enum(PROFESSION_SLUGS as [string, ...string[]]).optional(),
+      topic: z.enum(FORUM_TOPIC_SLUGS).optional(),
+      question: z.string().min(20).max(300),
+      details: z.string().max(3000).optional(),
+      isAnonymous: z.boolean().default(false),
+    }))
     .mutation(async ({ ctx, input }) => {
-      // Strip phone numbers / emails from public posts.
-      const clean = input.question.replace(/\+?\d[\d\s-]{7,}\d/g, '[removed]').replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[removed]');
+      await enforceRateLimit(`qa:ask:${ctx.session.user.id}`, 5, 86400); // 5 questions/day per user
+      const clean = scrubContact(input.question);
+      const details = input.details?.trim() ? scrubContact(input.details.trim()) : null;
       const slug = `${slugify(clean).slice(0, 60)}-${randomBytes(3).toString('hex')}`;
-      const [row] = await ctx.db.insert(communityQa).values({ slug, categorySlug: input.categorySlug, userId: ctx.session.user.id, question: clean, isAnonymous: input.isAnonymous }).returning();
+      const [row] = await ctx.db.insert(communityQa).values({
+        slug, categorySlug: input.categorySlug, professionSlug: input.professionSlug, topic: input.topic,
+        userId: ctx.session.user.id, question: clean, details, isAnonymous: input.isAnonymous,
+      }).returning();
       return row;
     }),
 
   getQuestions: publicProcedure
-    .input(z.object({ category: z.string().optional(), filter: z.enum(['all', 'unanswered', 'top', 'recent']).default('recent') }).optional())
+    .input(z.object({
+      category: z.string().optional(),
+      profession: z.string().max(40).optional(),
+      topic: z.string().max(30).optional(),
+      filter: z.enum(['all', 'unanswered', 'top', 'recent']).default('recent'),
+      limit: z.number().int().min(1).max(50).default(50),
+    }).optional())
     .query(async ({ ctx, input }) => {
       const conds = [eq(communityQa.isApproved, true)];
       if (input?.category) conds.push(eq(communityQa.categorySlug, input.category));
+      if (input?.profession) conds.push(eq(communityQa.professionSlug, input.profession));
+      if (input?.topic) conds.push(eq(communityQa.topic, input.topic));
       if (input?.filter === 'unanswered') conds.push(eq(communityQa.isAnswered, false));
-      const order = input?.filter === 'top' ? [desc(communityQa.upvotes)] : [desc(communityQa.createdAt)];
-      return ctx.db.query.communityQa.findMany({ where: and(...conds), orderBy: order, limit: 50 });
+      const order = input?.filter === 'top' ? [desc(communityQa.upvotes), desc(communityQa.createdAt)] : [desc(communityQa.createdAt)];
+      return ctx.db.query.communityQa.findMany({
+        where: and(...conds), orderBy: order, limit: input?.limit ?? 50,
+        columns: { userId: false, reportCount: false },
+      });
     }),
+
+  /** Thread + answer counts per profession for the /professionals index. */
+  professionStats: publicProcedure.query(async ({ ctx }) => {
+    const rows = await ctx.db
+      .select({ slug: communityQa.professionSlug, threads: count(), answers: sql<number>`coalesce(sum(${communityQa.answerCount}), 0)::int` })
+      .from(communityQa)
+      .where(and(eq(communityQa.isApproved, true), sql`${communityQa.professionSlug} is not null`))
+      .groupBy(communityQa.professionSlug);
+    return Object.fromEntries(rows.map((r) => [r.slug!, { threads: Number(r.threads), answers: Number(r.answers) }]));
+  }),
 
   getQuestion: publicProcedure.input(z.object({ slug: z.string().max(200) })).query(async ({ ctx, input }) => {
     const q = await ctx.db.query.communityQa.findFirst({ where: eq(communityQa.slug, input.slug) });
-    if (!q) throw new TRPCError({ code: 'NOT_FOUND' });
-    const answers = await ctx.db.query.communityQaAnswers.findMany({ where: eq(communityQaAnswers.questionId, q.id), orderBy: [desc(communityQaAnswers.upvotes)] });
-    return { question: q, answers };
+    if (!q || !q.isApproved) throw new TRPCError({ code: 'NOT_FOUND' });
+    const rows = await ctx.db.query.communityQaAnswers.findMany({
+      where: and(eq(communityQaAnswers.questionId, q.id), eq(communityQaAnswers.isHidden, false)),
+      orderBy: [desc(communityQaAnswers.isAccepted), desc(communityQaAnswers.upvotes), communityQaAnswers.createdAt],
+    });
+    const viewer = ctx.session?.user?.id;
+    // Never expose author ids publicly; only tell the viewer which posts are theirs.
+    const { userId: qAuthor, reportCount: _qr, ...question } = q;
+    const answers = rows.map(({ userId, reportCount: _r, ...a }) => ({ ...a, isMine: !!viewer && userId === viewer }));
+    return { question: { ...question, isMine: !!viewer && qAuthor === viewer }, answers };
   }),
 
   answerQuestion: protectedProcedure.input(z.object({ questionId: z.string().uuid(), answer: z.string().min(2).max(3000) })).mutation(async ({ ctx, input }) => {
-    const clean = input.answer.replace(/\+?\d[\d\s-]{7,}\d/g, '[removed]').replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[removed]');
+    await enforceRateLimit(`qa:answer:${ctx.session.user.id}`, 30, 86400); // 30 answers/day per user
+    const q = await ctx.db.query.communityQa.findFirst({ where: eq(communityQa.id, input.questionId), columns: { id: true, isApproved: true } });
+    if (!q || !q.isApproved) throw new TRPCError({ code: 'NOT_FOUND' });
+    const clean = scrubContact(input.answer);
     const [row] = await ctx.db.insert(communityQaAnswers).values({ questionId: input.questionId, userId: ctx.session.user.id, answer: clean }).returning();
     await ctx.db.update(communityQa).set({ answerCount: sql`${communityQa.answerCount} + 1`, isAnswered: true }).where(eq(communityQa.id, input.questionId));
-    return row;
+    return { id: row!.id };
   }),
 
+  // One vote per user per post (previously unlimited).
   upvoteQuestion: protectedProcedure.input(z.object({ id: z.string().uuid() })).mutation(async ({ ctx, input }) => {
-    await ctx.db.update(communityQa).set({ upvotes: sql`${communityQa.upvotes} + 1` }).where(eq(communityQa.id, input.id));
+    if (await react(ctx.db, ctx.session.user.id, input.id, 'vote')) {
+      await ctx.db.update(communityQa).set({ upvotes: sql`${communityQa.upvotes} + 1` }).where(eq(communityQa.id, input.id));
+    }
     return { ok: true };
   }),
 
   upvoteAnswer: protectedProcedure.input(z.object({ id: z.string().uuid() })).mutation(async ({ ctx, input }) => {
-    await ctx.db.update(communityQaAnswers).set({ upvotes: sql`${communityQaAnswers.upvotes} + 1` }).where(eq(communityQaAnswers.id, input.id));
+    if (await react(ctx.db, ctx.session.user.id, input.id, 'vote')) {
+      await ctx.db.update(communityQaAnswers).set({ upvotes: sql`${communityQaAnswers.upvotes} + 1` }).where(eq(communityQaAnswers.id, input.id));
+    }
     return { ok: true };
   }),
+
+  /** Question author marks the answer that solved it (moves it to the top). */
+  acceptAnswer: protectedProcedure.input(z.object({ questionId: z.string().uuid(), answerId: z.string().uuid() })).mutation(async ({ ctx, input }) => {
+    const q = await ctx.db.query.communityQa.findFirst({ where: eq(communityQa.id, input.questionId), columns: { id: true, userId: true } });
+    if (!q || q.userId !== ctx.session.user.id) throw new TRPCError({ code: 'FORBIDDEN', message: 'Only the person who asked can accept an answer.' });
+    const ans = await ctx.db.query.communityQaAnswers.findFirst({ where: and(eq(communityQaAnswers.id, input.answerId), eq(communityQaAnswers.questionId, q.id)), columns: { id: true } });
+    if (!ans) throw new TRPCError({ code: 'NOT_FOUND' });
+    await ctx.db.update(communityQaAnswers).set({ isAccepted: false }).where(eq(communityQaAnswers.questionId, q.id));
+    await ctx.db.update(communityQaAnswers).set({ isAccepted: true }).where(eq(communityQaAnswers.id, ans.id));
+    await ctx.db.update(communityQa).set({ acceptedAnswerId: ans.id }).where(eq(communityQa.id, q.id));
+    return { ok: true };
+  }),
+
+  /** Community moderation: 3 reports from different users hide a post until an admin reviews it. */
+  reportPost: protectedProcedure
+    .input(z.object({ id: z.string().uuid(), type: z.enum(['question', 'answer']), reason: z.enum(['spam', 'scam', 'abusive', 'off-topic', 'personal-info']) }))
+    .mutation(async ({ ctx, input }) => {
+      await enforceRateLimit(`qa:report:${ctx.session.user.id}`, 20, 86400);
+      if (!(await react(ctx.db, ctx.session.user.id, input.id, 'report', input.reason))) return { ok: true };
+      if (input.type === 'question') {
+        const [r] = await ctx.db.update(communityQa).set({ reportCount: sql`${communityQa.reportCount} + 1` }).where(eq(communityQa.id, input.id)).returning({ n: communityQa.reportCount });
+        if (r && r.n >= REPORT_HIDE_THRESHOLD) await ctx.db.update(communityQa).set({ isApproved: false }).where(eq(communityQa.id, input.id));
+      } else {
+        const [r] = await ctx.db.update(communityQaAnswers).set({ reportCount: sql`${communityQaAnswers.reportCount} + 1` }).where(eq(communityQaAnswers.id, input.id)).returning({ n: communityQaAnswers.reportCount });
+        if (r && r.n >= REPORT_HIDE_THRESHOLD) await ctx.db.update(communityQaAnswers).set({ isHidden: true }).where(eq(communityQaAnswers.id, input.id));
+      }
+      return { ok: true };
+    }),
+
+  /** Admin: posts hidden by reports, to restore or leave hidden. */
+  adminReportedPosts: adminProcedure.query(async ({ ctx }) => {
+    const questions = await ctx.db.query.communityQa.findMany({ where: sql`${communityQa.reportCount} > 0`, orderBy: [desc(communityQa.reportCount)], limit: 100 });
+    const answers = await ctx.db.query.communityQaAnswers.findMany({ where: sql`${communityQaAnswers.reportCount} > 0`, orderBy: [desc(communityQaAnswers.reportCount)], limit: 100 });
+    return { questions, answers };
+  }),
+
+  adminModeratePost: adminProcedure
+    .input(z.object({ id: z.string().uuid(), type: z.enum(['question', 'answer']), action: z.enum(['restore', 'hide']) }))
+    .mutation(async ({ ctx, input }) => {
+      const visible = input.action === 'restore';
+      if (input.type === 'question') await ctx.db.update(communityQa).set({ isApproved: visible, ...(visible ? { reportCount: 0 } : {}) }).where(eq(communityQa.id, input.id));
+      else await ctx.db.update(communityQaAnswers).set({ isHidden: !visible, ...(visible ? { reportCount: 0 } : {}) }).where(eq(communityQaAnswers.id, input.id));
+      return { ok: true };
+    }),
 
   // ── Phase 11: anti-scam job checker ─────────────────────
   checkJobScam: publicProcedure.input(z.object({ text: z.string().min(15).max(4000) })).mutation(async ({ input }) => {

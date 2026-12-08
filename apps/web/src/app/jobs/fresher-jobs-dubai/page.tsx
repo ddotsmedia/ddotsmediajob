@@ -4,7 +4,7 @@ import { IntentJobsView, type IntentConfig } from '@/components/seo/intent-jobs-
 
 export const revalidate = 3600;
 export const metadata: Metadata = {
-  title: { absolute: "Jobs in Dubai for Freshers 2026 \u2014 No Experience Needed | DdotsMediaJobs" },
+  title: { absolute: "Jobs in Dubai for Freshers 2026 — No Experience Needed" },
   description: "Jobs in Dubai for freshers with no experience: sales, retail, admin, hospitality, customer service and driving roles. Visa-provided options. Apply free.",
   alternates: { canonical: `${SITE.url}/jobs/fresher-jobs-dubai` },
 };
