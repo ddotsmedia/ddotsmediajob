@@ -421,6 +421,13 @@
       "when": 1789090417826,
       "tag": "0059_jobs_fts",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796688000000,
+      "tag": "0060_profession_forums",
+      "breakpoints": true
     }
   ]
 }

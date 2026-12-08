@@ -61,7 +61,7 @@ const g: Guide = {
 };
 
 export const metadata: Metadata = {
-  title: { absolute: 'How to Find a Job in UAE 2026 — Step-by-Step Guide | DdotsMediaJobs' },
+  title: { absolute: 'How to Find a Job in UAE 2026 — Step-by-Step Guide' },
   description: g.intro,
   alternates: { canonical: `${SITE.url}${g.path}` },
 };

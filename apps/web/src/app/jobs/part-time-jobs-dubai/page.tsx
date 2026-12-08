@@ -4,7 +4,7 @@ import { IntentJobsView, type IntentConfig } from '@/components/seo/intent-jobs-
 
 export const revalidate = 3600;
 export const metadata: Metadata = {
-  title: { absolute: "Part Time Jobs in Dubai 2026 \u2014 Evening & Weekend Work | DdotsMediaJobs" },
+  title: { absolute: "Part Time Jobs in Dubai 2026 — Evening & Weekend Work" },
   description: "Part time jobs in Dubai: evening, weekend and hourly vacancies in retail, hospitality, tutoring, delivery and promotions. Apply free via WhatsApp.",
   alternates: { canonical: `${SITE.url}/jobs/part-time-jobs-dubai` },
 };

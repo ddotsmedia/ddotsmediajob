@@ -23,7 +23,7 @@ import { Badge } from '@/components/ui/primitives';
 export const revalidate = 300; // ISR — refresh stats/featured every 5 min
 
 export const metadata: Metadata = {
-  title: { absolute: 'Jobs in UAE 2026 — Job Vacancies in Dubai, Abu Dhabi & All Emirates' },
+  title: { absolute: 'Jobs in UAE 2026 — Job Vacancies in Dubai & Abu Dhabi' },
   description:
     'Latest jobs in UAE and job vacancies in Dubai, Abu Dhabi, Sharjah, Ajman and all emirates. Driver, nurse, accountant, sales and engineer jobs, part-time and fresher roles, walk-in interviews, visa provided and urgent hiring. Free to apply via WhatsApp.',
   keywords: ['jobs in UAE', 'jobs in Dubai', 'job vacancies in Dubai', 'job vacancies in UAE', 'jobs in Abu Dhabi', 'jobs in Sharjah', 'urgent job vacancies in Dubai', 'part time jobs in Dubai', 'jobs in Dubai for freshers', 'driver jobs in Dubai', 'UAE jobs 2026', 'Gulf jobs'],

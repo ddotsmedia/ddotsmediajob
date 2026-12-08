@@ -1,4 +1,4 @@
-import { SITE, EMIRATES } from '@ddots/shared';
+import { SITE, EMIRATES, PROFESSIONS } from '@ddots/shared';
 import { rolePageStaticParams } from '../jobs/[slug]/role-jobs';
 
 export const dynamic = 'force-static';
@@ -41,6 +41,9 @@ Key facts:
 - [All career resources](${u('/resources')})
 - [Career blog](${u('/blog')})
 - [Post a job (employers)](${u('/post-a-job')})
+
+## Professional communities (forums, jobs, licensing help)
+${PROFESSIONS.map((p) => `- [${p.name} in UAE](${u(`/professionals/${p.slug}`)})`).join('\n')}
 
 ## Jobs by emirate
 ${EMIRATES.map((e) => `- [Jobs in ${e.name}](${u(`/jobs-in/${e.slug}`)})`).join('\n')}
