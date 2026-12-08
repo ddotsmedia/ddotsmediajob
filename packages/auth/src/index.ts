@@ -141,9 +141,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const created = createdAt ? new Date(createdAt).getTime() : 0;
         if (created && Date.now() - created < 60_000) token.needsOnboarding = true;
       }
-      // Allow client-side session.update({ role }) after role changes.
-      if (trigger === 'update' && session?.role) {
-        token.role = session.role as UserRole;
+      // session.update({ role }) after a server-side role change: never trust the client value —
+      // re-read the role from the database (update runs in the Node auth route, not edge middleware).
+      if (trigger === 'update' && session?.role && token.id) {
+        const dbUser = await db.query.users.findFirst({ where: eq(users.id, token.id), columns: { role: true } });
+        if (dbUser) token.role = dbUser.role as UserRole;
       }
       // Onboarding page calls update({ onboarded: true }) when finished — clear the flag.
       if (trigger === 'update' && session?.onboarded) {
