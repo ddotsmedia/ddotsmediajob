@@ -6,6 +6,7 @@ import { timeAgo } from '@ddots/shared';
 import { trpc } from '@/trpc/react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/primitives';
+import { ForumReports } from './forum-reports';
 
 export default function AdminCommunityPage() {
   const utils = trpc.useUtils();
@@ -37,6 +38,7 @@ export default function AdminCommunityPage() {
         ))}
         {threads.data?.length === 0 && <p className="rounded-xl border bg-white p-8 text-center text-navy-700/60">No threads.</p>}
       </div>
+      <ForumReports />
     </div>
   );
 }
