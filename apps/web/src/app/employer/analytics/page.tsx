@@ -1,6 +1,7 @@
 'use client';
 
-import { BarChart3, Eye, FileText, TrendingUp, Loader2 } from 'lucide-react';
+import { BarChart3, Eye, FileText, TrendingUp, Loader2, Clock, MessageSquareReply, Timer, Users } from 'lucide-react';
+import { formatHours } from '@ddots/shared';
 import { trpc } from '@/trpc/react';
 import { StatCard } from '@/components/dashboard/stat-card';
 import { MiniBar, HBars } from '@/components/admin/mini-bar';
@@ -11,6 +12,7 @@ export default function EmployerAnalyticsPage() {
   const series = trpc.employers.analyticsSeries.useQuery();
   const insight = trpc.employerAts.weeklyInsight.useQuery();
   const funnel = trpc.employerAts.funnel.useQuery();
+  const metrics = trpc.employers.hiringMetrics.useQuery();
 
   if (analytics.isLoading || !analytics.data) return <Loader2 className="animate-spin text-teal-500" />;
   const { perJob, totals } = analytics.data;
@@ -28,6 +30,21 @@ export default function EmployerAnalyticsPage() {
         <StatCard icon={FileText} label="Applications" value={totals.applications} />
         <StatCard icon={TrendingUp} label="Avg Conversion" value={`${totals.avgConversion}%`} />
       </div>
+
+      {metrics.data && (
+        <div className="mt-6">
+          <h2 className="mb-3 font-display text-sm font-bold text-navy-900">Hiring speed</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard icon={Clock} label="Avg response time" value={formatHours(metrics.data.avgResponseHours)} />
+            <StatCard icon={MessageSquareReply} label="Response rate (90d)" value={`${metrics.data.responseRate}%`} />
+            <StatCard icon={Timer} label="Avg days to fill" value={metrics.data.avgDaysToFill ?? '—'} />
+            <StatCard icon={Users} label="Applicants per job" value={metrics.data.avgApplicantsPerJob} />
+          </div>
+          <p className="mt-2 text-xs text-navy-700/60">
+            {metrics.data.viewToApplyRate}% of job views turn into applications.
+          </p>
+        </div>
+      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <div className="rounded-xl border bg-white p-5">
