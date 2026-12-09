@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
-import { Plus_Jakarta_Sans, DM_Sans } from 'next/font/google';
 import { SITE } from '@ddots/shared';
 import { Providers } from './providers';
 import { SiteHeader } from '@/components/site-header';
@@ -12,9 +11,10 @@ import { DeferredWidgets } from '@/components/deferred-widgets';
 import { ErrorBoundary } from '@/components/error-boundary';
 import './globals.css';
 
-// Plus Jakarta Sans for headings/logo, DM Sans for body.
-const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-jakarta', display: 'swap' });
-const dmSans = DM_Sans({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-dm', display: 'swap' });
+// Plus Jakarta Sans for headings/logo, DM Sans for body. Loaded at runtime from Google Fonts
+// (not next/font/google) so a Google Fonts hiccup can never fail the CI build.
+const FONTS_CSS = 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
+const FONT_VARS = { '--font-jakarta': "'Plus Jakarta Sans'", '--font-dm': "'DM Sans'" } as React.CSSProperties;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
@@ -44,7 +44,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${jakarta.variable} ${dmSans.variable} overflow-x-hidden`} suppressHydrationWarning>
+    <html lang="en" className="overflow-x-hidden" style={FONT_VARS} suppressHydrationWarning>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="stylesheet" href={FONTS_CSS} />
+      </head>
       <body className="flex min-h-screen flex-col">
         <Providers>
           <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[100] focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-navy-900 focus:shadow">Skip to content</a>
