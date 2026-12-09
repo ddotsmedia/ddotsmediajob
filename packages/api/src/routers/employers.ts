@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { employerProfiles, companies, jobs, applications, eq, and, count, desc, sql, inArray } from '@ddots/db';
-import { employerProfileSchema, slugify } from '@ddots/shared';
+import { employerProfileSchema, slugify, buildAttention, buildChecklist, computeHiringMetrics } from '@ddots/shared';
 import { router, employerProcedure } from '../trpc';
 import { presignUpload } from '../lib/r2';
 import { audit } from '../lib/helpers';
@@ -136,6 +136,52 @@ export const employersRouter = router({
       : [];
 
     return { totals, recentApps };
+  }),
+
+  /** Dashboard: what needs attention now + getting-started checklist. */
+  attention: employerProcedure.query(async ({ ctx }) => {
+    const userId = ctx.session.user.id;
+    const myJobs = await ctx.db.query.jobs.findMany({
+      where: eq(jobs.employerId, userId),
+      columns: { id: true, title: true, status: true, viewCount: true, applicationCount: true, publishedAt: true, expiresAt: true, filledAt: true, rejectionReason: true },
+    });
+    const jobIds = myJobs.map((j) => j.id);
+    const apps = jobIds.length
+      ? await ctx.db.query.applications.findMany({
+          where: inArray(applications.jobId, jobIds),
+          columns: { jobId: true, status: true, createdAt: true, respondedAt: true },
+        })
+      : [];
+    const v = await ctx.db.query.employerProfiles.findFirst({ where: eq(employerProfiles.userId, userId), columns: { companyId: true } });
+    const company = v?.companyId
+      ? await ctx.db.query.companies.findFirst({ where: eq(companies.id, v.companyId), columns: { verificationTier: true } })
+      : null;
+    return {
+      items: buildAttention(myJobs, apps),
+      checklist: buildChecklist({
+        verificationTier: company?.verificationTier ?? 'unverified',
+        totalJobs: myJobs.length,
+        activeJobs: myJobs.filter((j) => j.status === 'active').length,
+        totalApplications: apps.length,
+        respondedApplications: apps.filter((a) => a.respondedAt).length,
+      }),
+    };
+  }),
+
+  /** Analytics: response time/rate, time to fill, applicants per job, top jobs. */
+  hiringMetrics: employerProcedure.query(async ({ ctx }) => {
+    const myJobs = await ctx.db.query.jobs.findMany({
+      where: eq(jobs.employerId, ctx.session.user.id),
+      columns: { id: true, title: true, status: true, viewCount: true, applicationCount: true, publishedAt: true, expiresAt: true, filledAt: true, rejectionReason: true },
+    });
+    const jobIds = myJobs.map((j) => j.id);
+    const apps = jobIds.length
+      ? await ctx.db.query.applications.findMany({
+          where: inArray(applications.jobId, jobIds),
+          columns: { jobId: true, status: true, createdAt: true, respondedAt: true },
+        })
+      : [];
+    return computeHiringMetrics(myJobs, apps);
   }),
 
   presignLogo: employerProcedure
