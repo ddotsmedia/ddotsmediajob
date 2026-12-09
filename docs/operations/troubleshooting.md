@@ -1,6 +1,6 @@
 # Production Troubleshooting Guide
 
-Infra: self-hosted VPS `194.164.151.202`, app at `/opt/ddotsmediajobs`, pm2 `ddots-web` (port 3200) + `ddots-worker`, nginx `proxy_pass 127.0.0.1:3200`, Postgres 16, Redis, GitHub Actions CI. Deploys via `deploy-atomic.sh` (flock + `.next-staging` swap; keeps `.next-old` for rollback).
+Infra: self-hosted VPS `YOUR_VPS_IP`, app at `/opt/ddotsmediajobs`, pm2 `ddots-web` (port 3200) + `ddots-worker`, nginx `proxy_pass 127.0.0.1:3200`, Postgres 16, Redis, GitHub Actions CI. Deploys via `deploy-atomic.sh` (flock + `.next-staging` swap; keeps `.next-old` for rollback).
 
 ## Quick health
 ```

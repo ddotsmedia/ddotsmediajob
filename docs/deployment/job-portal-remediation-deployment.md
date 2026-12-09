@@ -1,13 +1,13 @@
 # Remediation Deployment & Rollback
 
 ## Prerequisites
-- SSH to `root@194.164.151.202`; app at `/opt/ddotsmediajobs`.
+- SSH to `root@YOUR_VPS_IP`; app at `/opt/ddotsmediajobs`.
 - Env at `apps/web/.env` (not in repo). Node 22 on VPS.
 - Migrations 0044–0051 are additive (CV search, ATS, candidate settings, consent, reports). None drop columns.
 
 ## Standard deploy (atomic — preferred)
 ```
-ssh root@194.164.151.202
+ssh root@YOUR_VPS_IP
 cd /opt/ddotsmediajobs
 git fetch origin -q && git reset --hard origin/main -q
 bash deploy-atomic.sh          # flock + build into .next-staging + swap + pm2 restart + health check

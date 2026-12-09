@@ -2,7 +2,7 @@
 # Deploy main to the production VPS. Retries the SSH connection up to 3 times.
 set -euo pipefail
 
-HOST="root@194.164.151.202"
+HOST="root@YOUR_VPS_IP"
 REMOTE="cd /opt/ddotsmediajobs && git pull origin main && pnpm install --frozen-lockfile && pnpm db:migrate && pnpm run build && pm2 restart ddots-web && pm2 save && echo DEPLOYED_OK"
 
 for attempt in 1 2 3; do

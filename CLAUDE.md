@@ -34,7 +34,7 @@ PROJECT
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Site: ddotsmediajobs.com (LIVE — never break it)
 Repo: https://github.com/ddotsmedia/jobportalwebsite.git
-VPS: root@194.164.151.202:22
+VPS: root@YOUR_VPS_IP:22
 Deploy: git push → GitHub Actions → auto deploy
 VPS path: /var/www/ddotsmediajobs
 
