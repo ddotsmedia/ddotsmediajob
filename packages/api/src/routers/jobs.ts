@@ -409,6 +409,64 @@ export const jobsRouter = router({
       return { success: true, status: input.newStatus, message: `Job ${input.newStatus}.` };
     }),
 
+  /** Employer: copy one of your jobs into a new listing (goes through the same approval as a new post). */
+  duplicate: employerProcedure.input(z.object({ id: z.string().uuid() })).mutation(async ({ ctx, input }) => {
+    const src = await ctx.db.query.jobs.findFirst({ where: eq(jobs.id, input.id) });
+    if (!src) throw new TRPCError({ code: 'NOT_FOUND' });
+    assertJobOwner(src, ctx.session.user);
+    const isAdmin = ctx.session.user.role === 'admin';
+    const profile = await ctx.db.query.employerProfiles.findFirst({ where: eq(employerProfiles.userId, ctx.session.user.id), columns: { companyName: true } });
+    const slug = await generateJobSlug(src.title, src.emirateSlug, profile?.companyName);
+    const [job] = await ctx.db
+      .insert(jobs)
+      .values({
+        slug,
+        employerId: ctx.session.user.id,
+        companyId: src.companyId,
+        title: src.title,
+        description: src.description,
+        categorySlug: src.categorySlug,
+        emirateSlug: src.emirateSlug,
+        location: src.location,
+        jobType: src.jobType,
+        experienceLevel: src.experienceLevel,
+        visaStatus: src.visaStatus,
+        salaryMin: src.salaryMin,
+        salaryMax: src.salaryMax,
+        salaryPeriod: src.salaryPeriod,
+        salaryHidden: src.salaryHidden,
+        salaryNegotiable: src.salaryNegotiable,
+        showEmployerInfo: src.showEmployerInfo,
+        isRemote: src.isRemote,
+        isUrgent: src.isUrgent,
+        isFresher: src.isFresher,
+        freeZone: src.freeZone,
+        freeZoneName: src.freeZoneName,
+        isAnonymous: src.isAnonymous,
+        visaProvided: src.visaProvided,
+        applicantLocation: src.applicantLocation,
+        accommodationProvided: src.accommodationProvided,
+        skills: src.skills,
+        benefits: src.benefits,
+        extractedSkills: src.extractedSkills,
+        extractedYears: src.extractedYears,
+        extractedLocations: src.extractedLocations,
+        extractedSalaryRange: src.extractedSalaryRange,
+        applyEmail: src.applyEmail,
+        applyUrl: src.applyUrl,
+        applyWhatsapp: src.applyWhatsapp,
+        contactWhatsapp: src.contactWhatsapp,
+        status: isAdmin ? 'active' : 'pending',
+        publishedAt: isAdmin ? new Date() : null,
+        expiresAt: jobExpiry(),
+      })
+      .returning();
+    await audit(ctx.session.user.id, 'job.duplicate', 'job', job!.id, { from: src.id });
+    await enqueueJobEvent({ jobId: job!.id, event: 'submitted' }).catch(() => {});
+    if (job!.status === 'active') await enqueueSearchSync({ type: 'upsert', jobId: job!.id });
+    return { id: job!.id, status: job!.status };
+  }),
+
   /** Employer: renew an expired/closed job for another JOB_TTL_DAYS (7 days). */
   renew: employerProcedure.input(z.object({ id: z.string().uuid() })).mutation(async ({ ctx, input }) => {
     const existing = await ctx.db.query.jobs.findFirst({ where: eq(jobs.id, input.id) });

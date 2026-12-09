@@ -5,6 +5,7 @@ import { getApi } from '@/trpc/server';
 import { StatCard } from '@/components/dashboard/stat-card';
 import { VerificationStatusBadge } from '@/components/verification-status-badge';
 import { Button } from '@/components/ui/button';
+import { AttentionPanel } from '@/components/employer/attention-panel';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +22,7 @@ export default async function EmployerDashboard() {
   const { totals, recentApps } = await api.employers.dashboard();
   const verification = await api.employers.verification();
   const step = nextStep(verification);
+  const attention = await api.employers.attention().catch(() => ({ items: [], checklist: [] }));
 
   return (
     <div className="space-y-8">
@@ -46,6 +48,8 @@ export default async function EmployerDashboard() {
           <Button asChild size="sm"><Link href="/employer/onboarding">Complete Verification <ArrowRight className="h-4 w-4" /></Link></Button>
         )}
       </div>
+
+      {attention.checklist.length > 0 && <AttentionPanel items={attention.items} checklist={attention.checklist} />}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard icon={Briefcase} label="Active Jobs" value={totals.active} />

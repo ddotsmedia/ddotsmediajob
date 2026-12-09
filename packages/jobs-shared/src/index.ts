@@ -4,6 +4,7 @@ export * from './date-utils';
 export * from './i18n';
 export * from './job-emoji';
 export * from './professions';
+export * from './employer-insights';
 
 /** Build a URL-friendly slug from arbitrary text. */
 export function slugify(input: string): string {

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { Eye, Users, Loader2, ExternalLink, Pencil, RefreshCw, Clock, CalendarClock, Pause, Play, CheckCircle2, Archive } from 'lucide-react';
+import { Eye, Users, Loader2, ExternalLink, Pencil, RefreshCw, Clock, CalendarClock, Pause, Play, CheckCircle2, Archive, Copy } from 'lucide-react';
 import { formatSalary, formatShort, timeUntilExpiry } from '@ddots/shared';
 import { trpc } from '@/trpc/react';
 import { Button } from '@/components/ui/button';
@@ -41,6 +41,10 @@ export default function ManageJobsPage() {
   });
   const setStatus = trpc.jobs.updateJobStatus.useMutation({
     onSuccess: (r) => { utils.jobs.mine.invalidate(); toast.success(`Job ${r.status}`); },
+    onError: (e) => toast.error(e.message),
+  });
+  const duplicate = trpc.jobs.duplicate.useMutation({
+    onSuccess: (r) => { utils.jobs.mine.invalidate(); toast.success(r.status === 'active' ? 'Job duplicated' : 'Copy created and sent for approval'); },
     onError: (e) => toast.error(e.message),
   });
   const [hideArchived, setHideArchived] = useState(true);
@@ -96,6 +100,7 @@ export default function ManageJobsPage() {
               <Button asChild variant="ghost" size="icon" title="Edit">
                 <Link href={`/employer/jobs/${job.id}/edit`}><Pencil /></Link>
               </Button>
+              <Button variant="ghost" size="icon" title="Duplicate as a new job" onClick={() => duplicate.mutate({ id: job.id })} disabled={duplicate.isPending}><Copy /></Button>
               {job.status === 'active' && <SocialShare jobId={job.id} />}
               {job.status === 'active' && (
                 <Button asChild variant="ghost" size="icon" title="View live">
