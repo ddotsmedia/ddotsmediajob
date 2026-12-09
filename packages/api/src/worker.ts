@@ -9,6 +9,7 @@ import {
   jobAlerts,
   applications,
   jobseekerProfiles,
+  companyFollowers,
   siteSettings,
   notifications,
   users,
@@ -289,6 +290,29 @@ new Worker<JobEventJob>(
         );
       }
       console.log(`[proactive-match] notified ${seekers.length} seeker(s) for job ${j.id}`);
+
+      // Followers of the hiring company (skip anyone already notified above).
+      if (j.companyId) {
+        try {
+          const already = new Set(seekers.map((x) => x.userId));
+          const followers = (
+            await db.query.companyFollowers.findMany({ where: eq(companyFollowers.companyId, j.companyId), columns: { seekerId: true }, limit: 500 })
+          ).filter((f) => !already.has(f.seekerId));
+          if (followers.length) {
+            await db.insert(notifications).values(
+              followers.map((f) => ({
+                userId: f.seekerId,
+                type: 'company-job',
+                title: `A company you follow posted: ${j.title}`,
+                body: 'Tap to view the new role.',
+                link: `/jobs/${j.slug}`,
+              })),
+            );
+          }
+        } catch (err) {
+          console.error('[follow-notify] failed:', err instanceof Error ? err.message : err);
+        }
+      }
 
       // WhatsApp outbound alerts: matching active WA alerts, max 3 WA/user/day.
       try {
