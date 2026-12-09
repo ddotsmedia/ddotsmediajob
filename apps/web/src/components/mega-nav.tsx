@@ -52,7 +52,7 @@ export const MENU: Tab[] = [
     label: 'For Employers',
     columns: [
       { header: 'Hire Now', links: [
-        { label: 'Post a Job', href: '/employer/post', highlight: true }, { label: 'Browse Talent Pool', href: '/talent' }, { label: 'Employer Dashboard', href: '/employer' }, { label: 'Company Profiles', href: '/companies' }, { label: 'Verified Employers', href: '/verified-employers' },
+        { label: 'Post a Job', href: '/employer/post', highlight: true }, { label: 'AI Job Description Generator', href: '/tools/job-description-generator' }, { label: 'Browse Talent Pool', href: '/talent' }, { label: 'Employer Dashboard', href: '/employer' }, { label: 'Company Profiles', href: '/companies' }, { label: 'Verified Employers', href: '/verified-employers' },
       ] },
       { header: 'ATS & Tools', links: [
         { label: 'Application Pipeline', href: '/employer/jobs' }, { label: 'Interview Scheduling', href: '/employer/availability' }, { label: 'Scorecard System', href: '/employer/scorecards' }, { label: 'Offer Letter Manager', href: '/employer/offers' }, { label: 'Skills Assessments', href: '/employer/assessments' }, { label: 'Reference Checks', href: '/employer/jobs' },

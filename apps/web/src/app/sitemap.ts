@@ -64,6 +64,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/tools/negotiation-simulator',
     '/tools/ai-resume-builder',
     '/tools/ats-checker',
+    '/tools/job-description-generator',
     '/tools/ai-mock-interview',
     '/tools/salary-calculator',
   ].map((path) => ({ url: `${base}${path}`, changeFrequency: 'weekly', priority: 0.6 }));
