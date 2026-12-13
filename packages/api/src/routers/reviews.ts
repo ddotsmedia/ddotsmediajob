@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { companyReviews, companies, employerProfiles, eq, and, desc, sql, avg, count } from '@ddots/db';
+import { companyReviews, interviewReviews, companies, employerProfiles, eq, and, desc, sql, avg, count } from '@ddots/db';
 import { router, publicProcedure, protectedProcedure, employerProcedure } from '../trpc';
 
 export const reviewsRouter = router({
@@ -31,6 +31,44 @@ export const reviewsRouter = router({
     const num = (v: unknown) => Math.round(Number(v ?? 0) * 10) / 10;
     return { count: Number(r?.n ?? 0), overall: num(r?.overall), culture: num(r?.culture), salary: num(r?.salary), management: num(r?.management), worklife: num(r?.worklife), recommendPct: Math.round(Number(r?.recommend ?? 0) * 100) };
   }),
+
+  /** Approved interview experiences for a company. */
+  interviewsForCompany: publicProcedure.input(z.object({ companyId: z.string().uuid() })).query(async ({ ctx, input }) => {
+    const rows = await ctx.db.query.interviewReviews.findMany({
+      where: and(eq(interviewReviews.companyId, input.companyId), eq(interviewReviews.isApproved, true)),
+      orderBy: [desc(interviewReviews.createdAt)],
+      limit: 50,
+      columns: { authorId: false },
+    });
+    const n = rows.length;
+    const avgDifficulty = n ? Math.round((rows.reduce((a, r) => a + r.difficulty, 0) / n) * 10) / 10 : 0;
+    const positivePct = n ? Math.round((rows.filter((r) => r.experience === 'positive').length / n) * 100) : 0;
+    const offerPct = n ? Math.round((rows.filter((r) => r.outcome === 'offer').length / n) * 100) : 0;
+    return { rows, count: n, avgDifficulty, positivePct, offerPct };
+  }),
+
+  /** Submit an interview experience (held for moderation). */
+  createInterview: protectedProcedure
+    .input(
+      z.object({
+        companyId: z.string().uuid(),
+        jobTitle: z.string().trim().min(2).max(160),
+        difficulty: z.number().int().min(1).max(5),
+        experience: z.enum(['positive', 'neutral', 'negative']),
+        outcome: z.enum(['offer', 'rejected', 'no_response', 'declined']),
+        process: z.string().trim().max(3000).optional(),
+        questions: z.string().trim().max(3000).optional(),
+        durationDays: z.number().int().min(0).max(365).optional(),
+        isAnonymous: z.boolean().default(true),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      if ((input.process?.length ?? 0) + (input.questions?.length ?? 0) < 40) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Describe the process or questions in at least 40 characters.' });
+      }
+      const [row] = await ctx.db.insert(interviewReviews).values({ ...input, authorId: ctx.session.user.id }).returning({ id: interviewReviews.id });
+      return row;
+    }),
 
   create: protectedProcedure
     .input(
