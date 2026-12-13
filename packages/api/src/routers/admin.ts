@@ -6,6 +6,7 @@ import {
   applications,
   companies,
   companyReviews,
+  interviewReviews,
   whatsappGroups,
   salaryReports,
   communityPosts,
@@ -727,6 +728,20 @@ export const adminRouter = router({
       with: { company: { columns: { name: true } } },
     }),
   ),
+  pendingInterviews: adminProcedure.query(async ({ ctx }) =>
+    ctx.db.query.interviewReviews.findMany({
+      where: eq(interviewReviews.isApproved, false),
+      orderBy: [desc(interviewReviews.createdAt)],
+      with: { company: { columns: { name: true } } },
+    }),
+  ),
+  moderateInterview: adminProcedure
+    .input(z.object({ id: z.string().uuid(), approve: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      if (input.approve) await ctx.db.update(interviewReviews).set({ isApproved: true }).where(eq(interviewReviews.id, input.id));
+      else await ctx.db.delete(interviewReviews).where(eq(interviewReviews.id, input.id));
+      return { ok: true };
+    }),
   moderateReview: adminProcedure
     .input(z.object({ id: z.string().uuid(), approve: z.boolean() }))
     .mutation(async ({ ctx, input }) => {

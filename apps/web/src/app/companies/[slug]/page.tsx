@@ -165,6 +165,12 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
 
         <CompanyReviews companyId={company.id} />
 
+        <div className="mt-6 rounded-xl border bg-white p-5">
+          <h2 className="font-display text-lg font-bold text-navy-900">Interview experiences</h2>
+          <p className="mt-1 text-sm text-navy-700/70">See the interview process and questions at {company.name}, or share your own.</p>
+          <Link href={`/companies/${company.slug}/interviews`} className="mt-3 inline-block text-sm font-semibold text-teal-600 hover:underline">View interview experiences →</Link>
+        </div>
+
         {similar.length > 0 && (
           <div className="mt-8">
             <h2 className="font-display text-xl font-bold text-navy-900">Similar companies</h2>
