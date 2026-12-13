@@ -771,6 +771,28 @@ export const companyReviews = pgTable(
   (t) => [index('reviews_company_idx').on(t.companyId)],
 );
 
+export const interviewReviews = pgTable(
+  'interview_reviews',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companies.id, { onDelete: 'cascade' }),
+    authorId: uuid('author_id').references(() => users.id, { onDelete: 'set null' }),
+    jobTitle: varchar('job_title', { length: 160 }).notNull(),
+    difficulty: integer('difficulty').notNull(), // 1 easy .. 5 very hard
+    experience: varchar('experience', { length: 12 }).notNull(), // positive | neutral | negative
+    outcome: varchar('outcome', { length: 16 }).notNull(), // offer | rejected | no_response | declined
+    process: text('process'),
+    questions: text('questions'),
+    durationDays: integer('duration_days'),
+    isAnonymous: boolean('is_anonymous').default(true).notNull(),
+    isApproved: boolean('is_approved').default(false).notNull(),
+    ...timestamps,
+  },
+  (t) => [index('interview_reviews_company_idx').on(t.companyId, t.isApproved)],
+);
+
 // ─── Relations ───────────────────────────────────────────
 export const jobseekerProfilesRelations = relations(jobseekerProfiles, ({ one }) => ({
   user: one(users, { fields: [jobseekerProfiles.userId], references: [users.id] }),
@@ -822,6 +844,11 @@ export const jobAlertsRelations = relations(jobAlerts, ({ one }) => ({
 export const companyReviewsRelations = relations(companyReviews, ({ one }) => ({
   company: one(companies, { fields: [companyReviews.companyId], references: [companies.id] }),
   author: one(users, { fields: [companyReviews.authorId], references: [users.id] }),
+}));
+
+export const interviewReviewsRelations = relations(interviewReviews, ({ one }) => ({
+  company: one(companies, { fields: [interviewReviews.companyId], references: [companies.id] }),
+  author: one(users, { fields: [interviewReviews.authorId], references: [users.id] }),
 }));
 
 export const jobTemplatesRelations = relations(jobTemplates, ({ one }) => ({
