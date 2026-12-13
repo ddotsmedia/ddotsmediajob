@@ -55,6 +55,7 @@ const NAV: NavItem[] = [
   { href: '/admin/verifications', label: 'Verifications', icon: BadgeCheck },
   { href: '/admin/companies', label: 'Companies', icon: Building2 },
   { href: '/admin/reviews', label: 'Reviews', icon: Star },
+  { href: '/admin/interview-reviews', label: 'Interview Reviews', icon: MessagesSquare },
   { href: '/admin/whatsapp', label: 'WhatsApp Groups', icon: MessageCircle },
   { href: '/admin/whatsapp-bot', label: 'WhatsApp Bot', icon: MessageCircle },
   { href: '/admin/salary', label: 'Salary Reports', icon: Banknote },
