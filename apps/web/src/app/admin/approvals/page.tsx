@@ -72,11 +72,11 @@ export default function ApprovalsPage() {
 
             {rejecting === job.id && (
               <div className="mt-3 flex gap-2 border-t pt-3">
-                <Input placeholder="Reason for rejection…" value={reason} onChange={(e) => setReason(e.target.value)} />
+                <Input placeholder="Reason for rejection (optional)…" value={reason} onChange={(e) => setReason(e.target.value)} />
                 <Button
                   variant="destructive"
                   onClick={() => reject.mutate({ id: job.id, reason })}
-                  disabled={reject.isPending || !reason.trim()}
+                  disabled={reject.isPending}
                 >
                   Confirm reject
                 </Button>
