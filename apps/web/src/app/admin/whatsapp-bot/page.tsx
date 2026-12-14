@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input, Label, Badge } from '@/components/ui/primitives';
 
 const WEBHOOK_URL = `${SITE.url}/api/webhooks/whatsapp`;
+const CRM_WEBHOOK_URL = `${SITE.url}/api/webhooks/ddotscrm`;
 const CSV_COLS = ['title', 'company', 'category', 'emirate', 'salary_min', 'salary_max', 'job_type', 'visa_provided', 'accommodation', 'contact_whatsapp', 'description'];
 
 type Row = Record<string, string>;
@@ -36,6 +37,8 @@ function BotStatus() {
       <p className="mt-1 text-sm text-green-700">Provider: Whapi.Cloud · Bot Active ✅</p>
       <p className="mt-2 text-sm text-navy-700/70">Webhook URL:</p>
       <code className="mt-1 block break-all rounded bg-navy-50 px-3 py-2 text-xs text-navy-900">{WEBHOOK_URL}</code>
+      <p className="mt-2 text-sm text-navy-700/70">ddotscrm.com webhook (event message.received; active when WA_PROVIDER=ddotscrm):</p>
+      <code className="mt-1 block break-all rounded bg-navy-50 px-3 py-2 text-xs text-navy-900">{CRM_WEBHOOK_URL}</code>
       <div className="mt-3 rounded-lg bg-navy-50 p-3 text-xs text-navy-700/80">
         <p className="font-semibold text-navy-900">Whapi setup (if not done):</p>
         <ol className="mt-1 list-decimal space-y-0.5 pl-4">

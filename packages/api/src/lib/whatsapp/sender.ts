@@ -2,6 +2,8 @@
  * WhatsApp send via Whapi.Cloud REST API (no SDK).
  * Env: WHAPI_TOKEN, WHAPI_API_URL (e.g. https://gate.whapi.cloud).
  */
+import { useDdotsCrm, sendCrmText } from './ddotscrm';
+
 const API = () => process.env.WHAPI_API_URL ?? 'https://gate.whapi.cloud';
 
 function chatId(to: string): string {
@@ -11,6 +13,7 @@ function chatId(to: string): string {
 
 /** Send a text message. Returns ok/error (never throws) so callers stay non-blocking. */
 export async function sendWhatsApp(to: string, message: string): Promise<{ ok: boolean; error?: string }> {
+  if (useDdotsCrm()) return sendCrmText(to, message);
   const token = process.env.WHAPI_TOKEN;
   if (!token) return { ok: false, error: 'WHAPI_TOKEN not configured' };
   try {
@@ -33,6 +36,8 @@ export async function sendWhatsApp(to: string, message: string): Promise<{ ok: b
 
 /** Send an image by URL with optional caption. */
 export async function sendWhatsAppImage(to: string, imageUrl: string, caption?: string): Promise<{ ok: boolean; error?: string }> {
+  // ddotscrm API has no image send; fall back to caption + link as text.
+  if (useDdotsCrm()) return sendCrmText(to, `${caption ?? ''}\n${imageUrl}`.trim());
   const token = process.env.WHAPI_TOKEN;
   if (!token) return { ok: false, error: 'WHAPI_TOKEN not configured' };
   try {

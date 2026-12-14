@@ -1,7 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db, whatsappAdmins, whatsappBotLogs, eq, and } from '@ddots/db';
-import { rateLimit } from '@ddots/api/lib/security';
-import { handleBotMessage, handlePosterMessage, sendWhatsApp, UNAUTHORIZED_MESSAGE } from '@ddots/api/lib/whatsapp';
+import { processInbound } from '@ddots/api/lib/whatsapp';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -41,38 +39,13 @@ export async function POST(req: Request): Promise<NextResponse> {
       if (!msg.from) continue;
       const from = '+' + msg.from.replace('@s.whatsapp.net', '').replace('@c.us', '');
 
-      const inboundPreview = msg.type === 'text' ? (msg.text?.body ?? '') : `[${msg.type ?? 'media'}]`;
-      await db.insert(whatsappBotLogs).values({ phone: from, direction: 'in', message: inboundPreview }).catch(() => {});
-
-      // Whitelist gate.
-      const admin = await db.query.whatsappAdmins.findFirst({
-        where: and(eq(whatsappAdmins.phone, from), eq(whatsappAdmins.isActive, true)),
+      await processInbound({
+        from,
+        type: msg.type ?? 'media',
+        text: msg.text?.body,
+        mediaUrl: msg.image?.link ?? msg.document?.link,
+        mime: msg.image?.mime_type ?? msg.document?.mime_type,
       });
-      if (!admin) {
-        await sendWhatsApp(from, UNAUTHORIZED_MESSAGE);
-        continue;
-      }
-
-      // Abuse + AI-cost protection.
-      const rl = await rateLimit(`wa-bot:${from}`, 60, 3600);
-      if (!rl.ok) {
-        await sendWhatsApp(from, 'Too many messages this hour — please try again later.');
-        continue;
-      }
-
-      let reply: string;
-      if (msg.type === 'text') {
-        reply = await handleBotMessage(from, (msg.text?.body ?? '').trim());
-      } else if (msg.type === 'image') {
-        reply = await handlePosterMessage(from, msg.image?.link, msg.image?.mime_type ?? 'image/jpeg');
-      } else if (msg.type === 'document' && (msg.document?.mime_type ?? '').includes('pdf')) {
-        reply = await handlePosterMessage(from, msg.document?.link, 'application/pdf');
-      } else {
-        reply = '⚠️ Only text messages and job posters (image/PDF) are supported.';
-      }
-
-      await sendWhatsApp(from, reply);
-      await db.insert(whatsappBotLogs).values({ phone: from, direction: 'out', message: reply }).catch(() => {});
     }
 
     return new NextResponse('OK', { status: 200 });
