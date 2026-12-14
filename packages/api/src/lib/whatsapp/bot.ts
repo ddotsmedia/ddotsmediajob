@@ -4,6 +4,7 @@ import { parseJobMessage, parseJobFromImage, type ParsedJob } from './parser';
 import { createJobFromWhatsApp } from './createJob';
 import { HELP_MESSAGE, ERROR_MESSAGE, confirmationMessage, successMessage } from './messages';
 import { conciergeReply } from './concierge';
+import { useDdotsCrm, crmMediaUrl } from './ddotscrm';
 
 const BASE = process.env.NEXT_PUBLIC_BASE_URL ?? SITE.url;
 const YES = new Set(['yes', 'y', 'post']);
@@ -167,8 +168,16 @@ export async function handlePosterMessage(phone: string, imageUrl: string | unde
   if (!imageUrl) return '⚠️ Could not read that image. Please resend the poster.';
   const media = POSTER_MIME.has(mimeType) ? mimeType : 'image/jpeg';
   try {
-    // Whapi media links require the API token to download.
-    const res = await fetch(imageUrl, { headers: { Authorization: `Bearer ${process.env.WHAPI_TOKEN}` } });
+    // Media links require the provider's API token to download.
+    let src = imageUrl;
+    let token = process.env.WHAPI_TOKEN;
+    if (useDdotsCrm()) {
+      const u = crmMediaUrl(imageUrl);
+      if (!u) return '⚠️ Could not read that image. Please resend the poster.';
+      src = u;
+      token = process.env.DDOTSCRM_API_KEY;
+    }
+    const res = await fetch(src, { headers: { Authorization: `Bearer ${token}` } });
     if (!res.ok) return '⚠️ Could not download the poster. Please try again.';
     const base64 = Buffer.from(await res.arrayBuffer()).toString('base64');
     const parsed = await parseJobFromImage(base64, media);
