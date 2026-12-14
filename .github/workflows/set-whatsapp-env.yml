@@ -1,0 +1,62 @@
+name: Set WhatsApp provider env (manual)
+
+# Manual only. Copies WA_PROVIDER + ddotscrm secrets from GitHub Secrets into apps/web/.env on the VPS,
+# restarts ONLY ddots-web, and verifies. Needs repo secrets: DDOTSCRM_API_KEY, DDOTSCRM_WEBHOOK_SECRET.
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: 'WA_PROVIDER value'
+        required: true
+        default: 'ddotscrm'
+        type: choice
+        options: [ddotscrm, whapi]
+
+concurrency:
+  group: set-whatsapp-env
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update env and restart ddots-web
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          WA_PROVIDER: ${{ inputs.provider }}
+          DDOTSCRM_API_KEY: ${{ secrets.DDOTSCRM_API_KEY }}
+          DDOTSCRM_WEBHOOK_SECRET: ${{ secrets.DDOTSCRM_WEBHOOK_SECRET }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          envs: WA_PROVIDER,DDOTSCRM_API_KEY,DDOTSCRM_WEBHOOK_SECRET
+          command_timeout: 5m
+          script: |
+            set -euo pipefail
+            cd /opt/ddotsmediajobs
+            ENV=apps/web/.env
+            test -f "$ENV" || { echo "ABORT: $ENV missing"; exit 1; }
+            if [ "$WA_PROVIDER" = "ddotscrm" ]; then
+              [ -n "${DDOTSCRM_API_KEY:-}" ] && [ -n "${DDOTSCRM_WEBHOOK_SECRET:-}" ] || { echo "ABORT: add repo secrets DDOTSCRM_API_KEY and DDOTSCRM_WEBHOOK_SECRET"; exit 1; }
+            fi
+            echo "before:"; pm2 jlist | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>JSON.parse(s).forEach(p=>console.log(" ",p.name,p.pm2_env.status)))'
+            cp "$ENV" "$ENV.bak-$(date +%Y%m%d%H%M)"; chmod 600 "$ENV"
+            setkey() { # setkey NAME VALUE (value never printed)
+              grep -v "^$1=" "$ENV" > "$ENV.tmp" || true
+              printf '%s=%s\n' "$1" "$2" >> "$ENV.tmp"
+              cat "$ENV.tmp" > "$ENV"; rm -f "$ENV.tmp"
+            }
+            setkey WA_PROVIDER "$WA_PROVIDER"
+            if [ "$WA_PROVIDER" = "ddotscrm" ]; then
+              setkey DDOTSCRM_API_KEY "$DDOTSCRM_API_KEY"
+              setkey DDOTSCRM_WEBHOOK_SECRET "$DDOTSCRM_WEBHOOK_SECRET"
+            fi
+            pm2 restart ddots-web --update-env
+            sleep 15
+            pm2 describe ddots-web | grep -E "status|restarts" || true
+            code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+            echo "GET webhook: $(code https://ddotsmediajobs.com/api/webhooks/ddotscrm) (want 200)"
+            echo "POST unsigned: $(code -X POST -d '{}' https://ddotsmediajobs.com/api/webhooks/ddotscrm) (want 403)"
+            echo "home: $(code https://ddotsmediajobs.com/)  jobs: $(code https://ddotsmediajobs.com/jobs) (want 200)"
+            echo "after:"; pm2 jlist | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>JSON.parse(s).forEach(p=>console.log(" ",p.name,p.pm2_env.status)))'
