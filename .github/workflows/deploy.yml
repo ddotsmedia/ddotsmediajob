@@ -81,7 +81,12 @@ jobs:
           command_timeout: 20m
           script: |
             set -euo pipefail
+            # Load guard first: nothing in the repo is touched when the shared VPS is busy (exit 75 = deferred).
+            LOAD=$(cut -d' ' -f1 /proc/loadavg)
+            if awk -v l="$LOAD" -v m="${DEPLOY_MAX_LOAD:-12}" 'BEGIN{exit !(l>m)}'; then echo "deferred: load $LOAD > ${DEPLOY_MAX_LOAD:-12}, nothing changed"; exit 75; fi
             cd /opt/ddotsmediajobs
+            # Last deployed commit = HEAD before the merge below moves it (read by deploy-prod.sh).
+            [ -f .last-deployed-sha ] || git rev-parse HEAD > .last-deployed-sha
             git fetch origin main
             # Abort (never wipe) if source files have local edits; build output (incl. a failed build's
             # .next-staging, which deploy-atomic.sh recreates) and generated next-env.d.ts are ignored

@@ -96,7 +96,9 @@ healthy(){
   local base="http://127.0.0.1:${PORT}" slug page
   echo "▶ health check :$PORT"
   wait_code "$base/" && wait_code "$base/jobs" || return 1
-  slug="$(curl -s -m 10 "$base/jobs" | grep -oE 'href="/jobs/[^"?#]+"' | head -n1 | sed -E 's#href="/jobs/##; s#"$##' || true)"
+  # Skip landing pages (directories under src/app/jobs, e.g. blue-visa, remote) so the check hits a real job.
+  landing="$(find "$WEB/src/app/jobs" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | grep -v '^\[' || true)"
+  slug="$(curl -s -m 10 "$base/jobs" | grep -oE 'href="/jobs/[^"?#]+"' | sed -E 's#href="/jobs/##; s#"$##' | grep -vxF -e "$landing" | head -n1 || true)"
   if [ -z "$slug" ]; then echo "· no job link on /jobs — job-page check skipped"; return 0; fi
   page="$(mktemp)"
   [ "$(curl -s -o "$page" -w '%{http_code}' -m 10 "$base/jobs/$slug")" = 200 ] || { rm -f "$page"; return 1; }
