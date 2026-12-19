@@ -5,10 +5,12 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch: # manual deploy: Actions > CI / Deploy > Run workflow (main only)
 
 concurrency:
   group: deploy-${{ github.ref }}
-  cancel-in-progress: true
+  # Only PR runs are cancelled; a running deploy is never cancelled mid-swap.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   ci:
@@ -45,6 +47,14 @@ jobs:
       - name: Privacy guard (no public email exposure)
         run: pnpm check:privacy
 
+      - name: Test
+        run: pnpm test
+
+      - name: Shell check (deploy scripts)
+        run: |
+          bash -n deploy-atomic.sh && bash -n deploy/deploy-prod.sh
+          if command -v shellcheck >/dev/null; then shellcheck -S error deploy-atomic.sh deploy/deploy-prod.sh; else echo "shellcheck not installed - skipped"; fi
+
       - name: Build
         run: pnpm build
         env:
@@ -56,7 +66,10 @@ jobs:
   deploy:
     name: Deploy to VPS
     needs: ci
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    # Manual deploy always allowed on main. Push-to-deploy only when repo variable AUTO_DEPLOY=true.
+    if: >-
+      github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && vars.AUTO_DEPLOY == 'true'))
     runs-on: ubuntu-latest
     steps:
       - name: Deploy over SSH
@@ -82,4 +95,4 @@ jobs:
             git merge --ff-only origin/main || MERGE_FAILED=1
             for d in apps/web/.next-old test-results; do if [ -e "$d.deploy-keep" ] && [ ! -e "$d" ]; then mv "$d.deploy-keep" "$d"; fi; done
             if [ -n "${MERGE_FAILED:-}" ]; then echo "ABORT: local main diverged from origin/main - nothing was changed"; exit 1; fi
-            bash deploy/deploy-prod.sh
+            DEPLOY_MAX_LOAD=12 bash deploy/deploy-prod.sh

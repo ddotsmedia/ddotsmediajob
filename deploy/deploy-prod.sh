@@ -12,6 +12,12 @@ APP_DIR="${APP_DIR:-/opt/ddotsmediajobs}"
 PORT="${PORT:-3200}"
 cd "$APP_DIR"
 
+# Load guard (same rule as deploy-atomic.sh): defer before install/migrate when the box is busy.
+LOAD="$(cut -d' ' -f1 "${LOADAVG_FILE:-/proc/loadavg}")"
+if awk -v l="$LOAD" -v m="${DEPLOY_MAX_LOAD:-12}" 'BEGIN{exit !(l>m)}'; then
+  echo "deferred: load $LOAD > ${DEPLOY_MAX_LOAD:-12}, nothing changed"; exit 75
+fi
+
 # Env lives at apps/web/.env on the VPS. Load it if present; warn (don't abort)
 # if it's missing so a transient state never blocks a deploy.
 ENV_FILE="apps/web/.env"
@@ -22,11 +28,39 @@ else
 fi
 export PORT
 # Ensure drizzle-kit migrate sees DATABASE_URL even if the sourcing above was skipped.
+# TODO rotate and move to env: the DB password currently lives in apps/web/.env in plaintext.
 export DATABASE_URL="$(grep -E '^DATABASE_URL=' "$ENV_FILE" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d '\"' || true)"
+
+# ── Migrations run only when this deploy's diff touches the drizzle folder (packages/db/drizzle,
+#    per packages/db/drizzle.config.ts `out`). State = last deployed sha. ──
+STATE="$APP_DIR/.last-deployed-sha"
+NEW_SHA="$(git rev-parse HEAD)"
+if [ ! -f "$STATE" ]; then git rev-parse -q --verify 'HEAD@{1}' > "$STATE" 2>/dev/null || echo "$NEW_SHA" > "$STATE"; fi
+OLD_SHA="$(cat "$STATE")"
+git cat-file -e "$OLD_SHA^{commit}" 2>/dev/null || { echo "✗ state sha $OLD_SHA unknown - nothing changed"; exit 1; }
+MIG_DIR="packages/db/drizzle"
+MIGRATE=0
+if [ "$OLD_SHA" != "$NEW_SHA" ] && [ -n "$(git diff --name-only "$OLD_SHA" "$NEW_SHA" -- "$MIG_DIR")" ]; then MIGRATE=1; fi
+
+if [ "$MIGRATE" = 1 ]; then
+  # Backup before any change: need free space >= max(2 GB, 2x the previous dump). Abort if it fails.
+  BK_DIR="${BACKUP_DIR:-/opt/backups}"; mkdir -p "$BK_DIR"
+  NEED=$((2 * 1024 * 1024 * 1024))
+  PREV="$(ls -t "$BK_DIR"/ddotsmediajobs-predeploy-*.dump 2>/dev/null | head -n1 || true)"
+  if [ -n "$PREV" ] && [ $(( $(stat -c %s "$PREV") * 2 )) -gt "$NEED" ]; then NEED=$(( $(stat -c %s "$PREV") * 2 )); fi
+  FREE="$(df -PB1 "$BK_DIR" | awk 'NR==2{print $4}')"
+  [ "$FREE" -ge "$NEED" ] || { echo "✗ backup aborted: free $FREE B < needed $NEED B - nothing changed"; exit 1; }
+  BK="$BK_DIR/ddotsmediajobs-predeploy-$(date -u +%Y%m%dT%H%M%SZ).dump"
+  # Credentials reach pg_dump via PGDATABASE (not argv, so not visible in ps); never echoed.
+  if ! PGDATABASE="$DATABASE_URL" pg_dump -Fc -f "$BK"; then rm -f "$BK"; echo "✗ backup failed - nothing changed"; exit 1; fi
+  echo "✓ backup written: $BK"
+else
+  echo "no new migrations, skipping"
+fi
 
 echo "▶ install"; pnpm install --frozen-lockfile
 echo "▶ privacy guard"; node scripts/check-public-email.mjs
-echo "▶ migrate"; pnpm db:migrate
+if [ "$MIGRATE" = 1 ]; then echo "▶ migrate"; pnpm db:migrate; fi
 
 # Atomic build + swap + web restart + health, serialized by flock (kills the .next race).
 # A concurrent CI/manual deploy exits 17 ("deploy already in progress") — treat as success.
@@ -39,4 +73,4 @@ if pm2 describe ddots-worker >/dev/null 2>&1; then
 else
   ( cd packages/api && pm2 start node_modules/.bin/tsx --name ddots-worker --update-env -- src/worker.ts )
 fi
-pm2 save >/dev/null 2>&1 || true
+echo "$NEW_SHA" > "$STATE"
