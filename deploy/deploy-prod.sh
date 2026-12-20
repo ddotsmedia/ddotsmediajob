@@ -35,7 +35,7 @@ export DATABASE_URL="$(grep -E '^DATABASE_URL=' "$ENV_FILE" 2>/dev/null | head -
 #    per packages/db/drizzle.config.ts `out`). State = last deployed sha. ──
 STATE="$APP_DIR/.last-deployed-sha"
 NEW_SHA="$(git rev-parse HEAD)"
-if [ ! -f "$STATE" ]; then git rev-parse -q --verify 'HEAD@{1}' > "$STATE" 2>/dev/null || echo "$NEW_SHA" > "$STATE"; fi
+[ -f "$STATE" ] || { echo "✗ state file missing - nothing changed"; exit 1; }
 OLD_SHA="$(cat "$STATE")"
 git cat-file -e "$OLD_SHA^{commit}" 2>/dev/null || { echo "✗ state sha $OLD_SHA unknown - nothing changed"; exit 1; }
 MIG_DIR="packages/db/drizzle"

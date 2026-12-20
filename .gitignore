@@ -41,3 +41,6 @@ apps/web/.env.production*
 apps/web/.next-old/
 apps/web/.next-staging/
 test-results/
+
+# Deploy state (last deployed commit, written by the CI deploy and deploy/deploy-prod.sh)
+.last-deployed-sha
