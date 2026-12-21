@@ -7,6 +7,8 @@
 #   bash /opt/ddotsmediajobs/deploy/deploy-prod.sh
 # ───────────────────────────────────────────────────────────────────
 set -Eeuo pipefail
+# Only GitHub Actions (deploy.yml sets DEPLOY_VIA_ACTIONS=1; inherited by deploy-atomic.sh) may deploy.
+[ "${DEPLOY_VIA_ACTIONS:-}" = 1 ] || { echo "Deploys run only via GitHub Actions: Actions > CI / Deploy > Run workflow"; exit 64; }
 
 APP_DIR="${APP_DIR:-/opt/ddotsmediajobs}"
 PORT="${PORT:-3200}"
