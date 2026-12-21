@@ -76,21 +76,10 @@ export REPO=git@github.com:ddotsmedia/ddotsmediajobs.git
 # add `export SETUP_NGINX=1` too ONLY if no other proxy owns ports 80/443
 curl -fsSL https://raw.githubusercontent.com/ddotsmedia/ddotsmediajobs/main/deploy/bootstrap.sh | bash
 ```
-`bootstrap.sh` clones the repo, runs `setup-vps.sh` (installs only the infra that's *missing* — Node 22, PostgreSQL 16, Redis, Typesense, PM2; Nginx/Certbot only with `SETUP_NGINX=1`), then — once `.env` is filled — runs the full deploy. Secrets it generates go to `/root/ddots-secrets.txt`.
+`bootstrap.sh` clones the repo, runs `setup-vps.sh` (installs only the infra that's *missing* — Node 22, PostgreSQL 16, Redis, Typesense, PM2; Nginx/Certbot only with `SETUP_NGINX=1`), then prints the Actions deploy step (deploys run only via GitHub Actions). Secrets it generates go to `/root/ddots-secrets.txt`.
 
-### B. Full deploy on the VPS (idempotent — first run *and* updates)
-```bash
-cd /var/www/ddotsmediajobs && bash deploy/deploy.sh
-```
-`deploy.sh` is the single source of truth: clone-or-pull → verify env → install → migrate → **seed only if the DB is empty** → build → reindex Typesense → start *or* zero-downtime `pm2 reload` → health-check. Knobs: `BRANCH=`, `SEED=auto|force|skip`, `PORT=`, `REPO=`.
-
-### C. CI/CD (push to deploy)
-Push to `main` → GitHub Actions runs typecheck + lint + build, then SSHes to the VPS and runs `deploy/deploy.sh`.
-Repo secrets required: `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`.
-
-### From Windows
-- `deploy.bat "commit message"` — commit + push (Actions deploys).
-- `pwsh deploy/remote-deploy.ps1 -VpsHost <ip> -User <user> -Push` — push, then SSH in and run the full `deploy.sh` directly (no Actions).
+### Deploys
+GitHub Actions is the only deploy path (the deploy scripts refuse to run outside it: `DEPLOY_VIA_ACTIONS=1`). Manual run: Actions > CI / Deploy > Run workflow on `main`. Push-to-deploy is enabled by the repo variable `AUTO_DEPLOY=true`. Deploys are deferred when server load > 12 and retried by the 30-minute schedule. Migrations run only when new files appear in `packages/db/drizzle`, and only after a `pg_dump` backup. A failed health check rolls back automatically. Windows: `deploy.bat "message"` commits and pushes. Repo secrets required: `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`.
 
 > After cloning, mark the scripts executable once: `git update-index --chmod=+x deploy/*.sh`.
 
