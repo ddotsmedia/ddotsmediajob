@@ -1,0 +1,99 @@
+name: Update dependencies (manual)
+
+# Manual only. Updates dependencies on a runner (never touches the VPS), runs the same checks as CI,
+# then opens a PR with the new pnpm-lock.yaml. It never deploys and never merges.
+#   scope=safe: pnpm update -r (stays inside the ranges in package.json, so no major bumps)
+#   scope=all : pnpm update -r --latest (bumps package.json to latest incl. major versions; PR is always a DRAFT)
+# PRs opened with GITHUB_TOKEN do not trigger other workflows, so the checks run inside this job.
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: 'safe = in-range updates only, all = latest incl. majors (draft PR)'
+        required: true
+        default: 'safe'
+        type: choice
+        options: [safe, all]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-deps
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NODE_OPTIONS: --max-old-space-size=5120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Update
+        run: |
+          pnpm install --frozen-lockfile
+          if [ "${{ inputs.scope }}" = "all" ]; then pnpm update -r --latest; else pnpm update -r; fi
+          pnpm install --no-frozen-lockfile
+          git diff --stat | tail -5
+          if git diff --quiet; then echo "CHANGED=false" >> "$GITHUB_ENV"; else echo "CHANGED=true" >> "$GITHUB_ENV"; fi
+
+      - name: Typecheck
+        id: tc
+        if: env.CHANGED == 'true'
+        continue-on-error: true
+        run: pnpm typecheck --concurrency=1
+      - name: Lint
+        id: lint
+        if: env.CHANGED == 'true'
+        continue-on-error: true
+        run: pnpm lint
+      - name: Privacy guard
+        id: priv
+        if: env.CHANGED == 'true'
+        continue-on-error: true
+        run: pnpm check:privacy
+      - name: Tests
+        id: test
+        if: env.CHANGED == 'true'
+        continue-on-error: true
+        run: pnpm test
+      - name: Build
+        id: build
+        if: env.CHANGED == 'true'
+        continue-on-error: true
+        run: pnpm build
+        env:
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+          AUTH_SECRET: build-time-placeholder-secret-value-32b
+          NEXT_PUBLIC_APP_URL: https://ddotsmediajobs.com
+
+      - name: Open PR
+        if: env.CHANGED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          R="typecheck=${{ steps.tc.outcome }} lint=${{ steps.lint.outcome }} privacy=${{ steps.priv.outcome }} tests=${{ steps.test.outcome }} build=${{ steps.build.outcome }}"
+          echo "$R"
+          DRAFT=""
+          if [ "${{ inputs.scope }}" = "all" ] || echo "$R" | grep -q failure; then DRAFT="--draft"; fi
+          BR="chore/deps-${{ inputs.scope }}-${{ github.run_id }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BR"
+          git add -A
+          git commit -q -m "chore: dependency updates (${{ inputs.scope }})"
+          git push -q origin "$BR"
+          printf 'Automated dependency update, scope: **%s**.\n\nChecks run in the workflow: `%s`\n\n%s\n\nDiff summary:\n```\n%s\n```\n' \
+            "${{ inputs.scope }}" "$R" \
+            "$([ -n "$DRAFT" ] && echo 'Opened as DRAFT (major bumps or a failed check). Do not merge until all checks pass and the site is verified.' || echo 'All checks passed. Merging deploys the site.')" \
+            "$(git diff --stat HEAD~1 | tail -8)" > body.md
+          gh pr create $DRAFT --base main --head "$BR" --title "chore: dependency updates (${{ inputs.scope }})" --body-file body.md \
+            || echo "PR create failed (enable Settings > Actions > General > Allow GitHub Actions to create pull requests). Branch pushed: $BR"
