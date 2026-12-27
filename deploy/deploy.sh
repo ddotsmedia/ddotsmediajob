@@ -18,6 +18,8 @@
 #    BRANCH=main bash deploy/deploy.sh
 # ═══════════════════════════════════════════════════════════════════
 set -Eeuo pipefail
+# Only GitHub Actions (DEPLOY_VIA_ACTIONS=1) may deploy; this script is kept for server rebuilds only.
+[ "${DEPLOY_VIA_ACTIONS:-}" = 1 ] || { echo "Deploys run only via GitHub Actions: Actions > CI / Deploy > Run workflow"; exit 64; }
 
 # ─── Config (override via env) ──────────────────────────────────────
 APP_DIR="${APP_DIR:-/var/www/ddotsmediajobs}"

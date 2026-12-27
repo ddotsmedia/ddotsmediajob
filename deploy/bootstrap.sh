@@ -34,12 +34,9 @@ bash deploy/setup-vps.sh
 if [ ! -f .env ]; then
   cp .env.example .env
   echo ""
-  echo "⚠ Created .env from template. Fill in the secrets printed above, then run:"
-  echo "    cd $APP_DIR && bash deploy/deploy.sh"
+  echo "⚠ Created .env from template. Fill in the secrets printed above, then deploy from GitHub Actions."
   exit 0
 fi
 
-# 4. Full first deploy
-REPO="$REPO" BRANCH="$BRANCH" bash deploy/deploy.sh
-
-echo "✅ DdotsMediaJobs is live."
+# 4. Deploys run only via GitHub Actions (deploy/deploy.sh refuses without DEPLOY_VIA_ACTIONS=1)
+echo "✅ Server provisioned. Deploy: GitHub → Actions → CI / Deploy → Run workflow (branch main)."

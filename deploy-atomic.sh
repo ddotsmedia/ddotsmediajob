@@ -10,6 +10,8 @@
 #   bash /opt/ddotsmediajobs/deploy-atomic.sh
 # ───────────────────────────────────────────────────────────────────
 set -Eeuo pipefail
+# Only GitHub Actions (deploy.yml sets DEPLOY_VIA_ACTIONS=1) may deploy.
+[ "${DEPLOY_VIA_ACTIONS:-}" = 1 ] || { echo "Deploys run only via GitHub Actions: Actions > CI / Deploy > Run workflow"; exit 64; }
 
 APP_DIR="${APP_DIR:-/opt/ddotsmediajobs}"
 WEB="$APP_DIR/apps/web"

@@ -6,6 +6,8 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch: # manual deploy: Actions > CI / Deploy > Run workflow (main only)
+  schedule:
+    - cron: "*/30 * * * *" # retries commits deferred by the load guard (deploys only if AUTO_DEPLOY=true)
 
 concurrency:
   group: deploy-${{ github.ref }}
@@ -66,13 +68,19 @@ jobs:
   deploy:
     name: Deploy to VPS
     needs: ci
-    # Manual deploy always allowed on main. Push-to-deploy only when repo variable AUTO_DEPLOY=true.
+    # Manual deploy always allowed on main. Push and schedule deploys only when repo variable AUTO_DEPLOY=true.
     if: >-
       github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && vars.AUTO_DEPLOY == 'true'))
+      (github.event_name == 'push' && vars.AUTO_DEPLOY == 'true') ||
+      (github.event_name == 'schedule' && vars.AUTO_DEPLOY == 'true'))
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: apps/web/src/app/jobs # for the smoke test's landing-page list
+
       - name: Deploy over SSH
+        id: deploy
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.VPS_HOST }}
@@ -81,13 +89,16 @@ jobs:
           command_timeout: 20m
           script: |
             set -euo pipefail
-            # Load guard first: nothing in the repo is touched when the shared VPS is busy (exit 75 = deferred).
+            # Deferred (exit 75 from the guards below) is not a failure: the scheduled run retries it.
+            defer(){ echo "::notice::deferred (server busy), retried on the next schedule"; exit 0; }
+            # Load guard first: nothing in the repo is touched when the shared VPS is busy.
             LOAD=$(cut -d' ' -f1 /proc/loadavg)
-            if awk -v l="$LOAD" -v m="${DEPLOY_MAX_LOAD:-12}" 'BEGIN{exit !(l>m)}'; then echo "deferred: load $LOAD > ${DEPLOY_MAX_LOAD:-12}, nothing changed"; exit 75; fi
+            if awk -v l="$LOAD" -v m="${DEPLOY_MAX_LOAD:-12}" 'BEGIN{exit !(l>m)}'; then echo "deferred: load $LOAD > ${DEPLOY_MAX_LOAD:-12}, nothing changed"; defer; fi
             cd /opt/ddotsmediajobs
             # Last deployed commit = HEAD before the merge below moves it (read by deploy-prod.sh).
             [ -f .last-deployed-sha ] || git rev-parse HEAD > .last-deployed-sha
             git fetch origin main
+            if [ "$(cat .last-deployed-sha)" = "$(git rev-parse origin/main)" ]; then echo "up to date, nothing to deploy"; exit 0; fi
             # Abort (never wipe) if source files have local edits; build output (incl. a failed build's
             # .next-staging, which deploy-atomic.sh recreates) and generated next-env.d.ts are ignored
             if [ -n "$(git status --porcelain -- ':!apps/web/.next-old' ':!apps/web/.next-staging' ':!test-results' ':!apps/web/next-env.d.ts')" ]; then
@@ -100,4 +111,23 @@ jobs:
             git merge --ff-only origin/main || MERGE_FAILED=1
             for d in apps/web/.next-old test-results; do if [ -e "$d.deploy-keep" ] && [ ! -e "$d" ]; then mv "$d.deploy-keep" "$d"; fi; done
             if [ -n "${MERGE_FAILED:-}" ]; then echo "ABORT: local main diverged from origin/main - nothing was changed"; exit 1; fi
-            DEPLOY_MAX_LOAD=12 bash deploy/deploy-prod.sh
+            rc=0; DEPLOY_VIA_ACTIONS=1 DEPLOY_MAX_LOAD=12 bash deploy/deploy-prod.sh || rc=$?
+            if [ "$rc" = 75 ]; then defer; fi
+            exit "$rc"
+
+      - name: Public smoke test (no secrets)
+        # Runs after every deploy (including up-to-date/deferred runs; GET-only, so harmless).
+        run: |
+          B=https://ddotsmediajobs.com
+          probe(){ # url outfile: HTTP 200 within 6 tries, 10 s apart
+            local c
+            for i in 1 2 3 4 5 6; do c=$(curl -s -o "$2" -w '%{http_code}' -m 15 "$1" || true); [ "$c" = 200 ] && return 0; echo "try $i: $1 -> $c"; sleep 10; done
+            echo "::error::$1 did not return 200"; return 1
+          }
+          probe "$B/" /dev/null
+          probe "$B/jobs" jobs.html
+          landing=$(find apps/web/src/app/jobs -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep -v '^\[' || true)
+          slug=$(grep -oE 'href="/jobs/[^"?#]+"' jobs.html | sed -E 's#href="/jobs/##; s#"$##' | grep -vxF -e "$landing" | head -n1 || true)
+          if [ -z "$slug" ]; then echo "::notice::no job link on /jobs - job page check skipped"; exit 0; fi
+          probe "$B/jobs/$slug" job.html
+          grep -qE '<title>[^<]+</title>' job.html || { echo "::error::/jobs/$slug has no <title>"; exit 1; }
