@@ -347,9 +347,11 @@ export const jobsRouter = router({
       const existing = await ctx.db.query.jobs.findFirst({ where: eq(jobs.id, input.id) });
       if (!existing) throw new TRPCError({ code: 'NOT_FOUND' });
       assertJobOwner(existing, ctx.session.user);
+      // Editing a live job re-queues it for review so approved content cannot be swapped afterwards.
+      const requeue = existing.status === 'active' && ctx.session.user.role !== 'admin';
       const [updated] = await ctx.db
         .update(jobs)
-        .set(input.data)
+        .set(requeue ? { ...input.data, status: 'pending' as const } : input.data)
         .where(eq(jobs.id, input.id))
         .returning();
       await enqueueSearchSync({ type: updated!.status === 'active' ? 'upsert' : 'delete', jobId: updated!.id });
@@ -472,6 +474,10 @@ export const jobsRouter = router({
     const existing = await ctx.db.query.jobs.findFirst({ where: eq(jobs.id, input.id) });
     if (!existing) throw new TRPCError({ code: 'NOT_FOUND' });
     assertJobOwner(existing, ctx.session.user);
+    // Only jobs that were already live can be renewed; pending/rejected/draft/archived never self-publish.
+    if (!['active', 'expired', 'closed', 'paused', 'filled'].includes(existing.status)) {
+      throw new TRPCError({ code: 'BAD_REQUEST', message: `A ${existing.status} job cannot be renewed.` });
+    }
     const [updated] = await ctx.db
       .update(jobs)
       .set({ status: 'active', publishedAt: new Date(), expiresAt: new Date(Date.now() + JOB_TTL_DAYS * 86_400_000) })
