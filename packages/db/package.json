@@ -21,14 +21,14 @@
   "dependencies": {
     "@ddots/shared": "workspace:*",
     "bcryptjs": "^2.4.3",
-    "drizzle-orm": "^0.45.2",
-    "postgres": "^3.4.5"
+    "drizzle-orm": "^0.45.4",
+    "postgres": "^3.4.12"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
-    "@types/node": "^22.10.5",
-    "drizzle-kit": "^0.31.1",
-    "tsx": "^4.19.2",
-    "typescript": "^5.7.3"
+    "@types/node": "^22.20.8",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.18",
+    "typescript": "^5.9.3"
   }
 }
