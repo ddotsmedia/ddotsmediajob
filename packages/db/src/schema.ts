@@ -325,6 +325,8 @@ export const jobs = pgTable(
     relation: varchar('relation', { length: 20 }), // community referral: work_there|friend_referred|other
     contactWhatsapp: varchar('contact_whatsapp', { length: 200 }),
     rejectionReason: text('rejection_reason'),
+    approvedAt: timestamp('approved_at', { withTimezone: true }), // set on admin approval (no backfill)
+    approvedBy: uuid('approved_by'),
     viewCount: integer('view_count').default(0).notNull(),
     applicationCount: integer('application_count').default(0).notNull(),
     whatsappApplyCount: integer('whatsapp_apply_count').default(0).notNull(),
