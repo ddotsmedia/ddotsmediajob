@@ -7,12 +7,12 @@ import type { JobStatus } from '@ddots/shared';
  * never crash on an unexpected current state.
  */
 const TRANSITIONS: Record<JobStatus, JobStatus[]> = {
-  draft: ['active', 'archived'],
-  pending: ['active', 'archived'],
+  draft: ['archived'], // publishing goes through admin approval, never employer self-activation
+  pending: ['archived'], // only an admin approval makes a pending job active
   active: ['paused', 'filled', 'archived'],
   paused: ['active', 'filled', 'archived'],
   filled: ['archived'],
-  expired: ['active', 'archived'],
+  expired: ['archived'], // expired jobs come back via jobs.renew, not a direct status flip
   closed: ['archived'],
   rejected: ['archived'],
   archived: [], // terminal — archiving is irreversible
