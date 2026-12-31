@@ -2,8 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { canTransition, timestampFieldFor } from './job-state-machine';
 
 describe('job-state-machine (audit Phase 5A)', () => {
-  it('DRAFT → ACTIVE (publish)', () => {
-    expect(canTransition('draft', 'active')).toBe(true);
+  it('employers cannot self-activate draft, pending, expired or rejected jobs', () => {
+    expect(canTransition('draft', 'active')).toBe(false);
+    expect(canTransition('pending', 'active')).toBe(false);
+    expect(canTransition('expired', 'active')).toBe(false);
+    expect(canTransition('rejected', 'active')).toBe(false);
   });
   it('ACTIVE → PAUSED (pause)', () => {
     expect(canTransition('active', 'paused')).toBe(true);

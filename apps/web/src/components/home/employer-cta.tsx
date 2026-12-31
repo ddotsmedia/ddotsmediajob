@@ -8,11 +8,11 @@ const POINTS = ['Free to post — always', 'AI writes your job description', 'Re
 
 const TRUST = ['🔒 Verified Employers', '⚡ Post in 60 sec', '📱 WhatsApp Reach'];
 
-export function EmployerCTA({ activeJobs }: { activeJobs: number }) {
+export function EmployerCTA({ activeJobs }: { activeJobs: number | null }) {
   // Real numbers only: live job count from the DB, WhatsApp reach from the shared config.
   const STATS = [
     { n: `${Math.round(PLATFORM_STATS.totalMemberships / 1000)}K+`, l: 'WhatsApp members' },
-    { n: String(activeJobs), l: 'Active Jobs' },
+    { n: activeJobs == null ? '—' : String(activeJobs), l: 'Active Jobs' },
     { n: '7', l: 'Emirates' },
   ];
   return (

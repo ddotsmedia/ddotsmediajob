@@ -333,7 +333,7 @@ export const adminRouter = router({
     if (!job) throw new TRPCError({ code: 'NOT_FOUND' });
     await ctx.db
       .update(jobs)
-      .set({ status: 'active', publishedAt: new Date(), rejectionReason: null })
+      .set({ status: 'active', publishedAt: new Date(), rejectionReason: null, approvedAt: new Date(), approvedBy: ctx.session.user.id })
       .where(eq(jobs.id, input.id));
     await enqueueSearchSync({ type: 'upsert', jobId: input.id });
     void submitUrl(`${process.env.NEXT_PUBLIC_APP_URL}/jobs/${job.slug}`, 'URL_UPDATED'); // Google Indexing (best-effort)
