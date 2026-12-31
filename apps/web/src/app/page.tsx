@@ -215,7 +215,7 @@ export default async function HomePage() {
         </section>
       )}
 
-      <EmployerCTA />
+      <EmployerCTA activeJobs={stats.totalActive} />
       <WhatsAppSection />
       <HomeSeo />
       <EmailAlerts />
