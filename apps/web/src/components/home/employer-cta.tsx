@@ -31,7 +31,7 @@ export function EmployerCTA({ activeJobs }: { activeJobs: number }) {
           <Button asChild className="mt-6 bg-[#F9733A] font-bold text-white hover:bg-[#e2652f]">
             <Link href="/employer/post">Post a Job Free <ArrowRight className="h-4 w-4" /></Link>
           </Button>
-          <p className="mt-3 text-xs text-white/55">No credit card · No account needed to start</p>
+          <p className="mt-3 text-xs text-white/55">No credit card · Free account takes 1 minute</p>
         </div>
 
         {/* Social-proof panel */}

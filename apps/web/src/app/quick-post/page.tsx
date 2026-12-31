@@ -2,6 +2,7 @@
 
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { Loader2, Send, CheckCircle2 } from 'lucide-react';
 import { EMIRATES } from '@ddots/shared';
 
@@ -18,6 +19,7 @@ function QuickPostForm() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ url: string } | null>(null);
   const [error, setError] = useState('');
+  const [staff, setStaff] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -57,6 +59,18 @@ function QuickPostForm() {
         <h1 className="mt-4 font-display text-xl font-bold text-navy-900">Job Posted!</h1>
         <a href={done.url} className="mt-2 block break-all text-teal-600 underline">{done.url}</a>
         <button onClick={() => setDone(null)} className="mt-6 w-full rounded-lg bg-teal-600 py-3 font-semibold text-white">Post Another</button>
+      </div>
+    );
+  }
+
+  // Staff tool: needs a quick-post token link or an admin session. Everyone else is pointed to the employer flow.
+  if (!token && !staff) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-12 text-center">
+        <h1 className="font-display text-xl font-bold text-navy-900">Staff posting tool</h1>
+        <p className="mt-2 text-sm text-navy-700/70">This page is for authorised staff. Employers can post a job from their account.</p>
+        <Link href="/employer/post" className="mt-5 block w-full rounded-lg bg-teal-600 py-3 font-semibold text-white">Post a Job</Link>
+        <button type="button" onClick={() => setStaff(true)} className="mt-4 text-xs text-navy-700/50 underline">Staff: continue</button>
       </div>
     );
   }
