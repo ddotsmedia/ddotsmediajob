@@ -41,10 +41,11 @@ const EMPTY_STATS = { byCategory: {} as Record<string, number>, byEmirate: {} as
 
 export default async function HomePage() {
   const api = await getPublicApi();
+  let dataFailed = false as boolean; // a failed query must not render as "0 jobs"
   const results = await Promise.allSettled([
-    api.jobs.stats().catch(() => EMPTY_STATS),
+    api.jobs.stats().catch(() => { dataFailed = true; return EMPTY_STATS; }),
     api.jobs.featured({ limit: 6 }).catch(() => [] as Awaited<ReturnType<typeof api.jobs.featured>>),
-    api.jobs.recent({ limit: 10 }).catch(() => [] as Awaited<ReturnType<typeof api.jobs.recent>>),
+    api.jobs.recent({ limit: 10 }).catch(() => { dataFailed = true; return [] as Awaited<ReturnType<typeof api.jobs.recent>>; }),
     api.content.categories().catch(() => [] as Awaited<ReturnType<typeof api.content.categories>>),
   ]);
   const [stats, featured, recent, catRows] = results.map((r, i) => {
@@ -162,7 +163,7 @@ export default async function HomePage() {
 
       {/* ── Latest Jobs ────────────────────────────────── */}
       <section className="mx-auto max-w-7xl px-4 py-12">
-        <SectionHead title="Latest Jobs" subtitle={`Showing ${Math.min(8, recent.length)} of ${stats.totalActive.toLocaleString('en-AE')} jobs`} href="/jobs" />
+        <SectionHead title="Latest Jobs" subtitle={dataFailed ? 'Jobs are temporarily unavailable. Please refresh in a moment.' : `Showing ${Math.min(8, recent.length)} of ${stats.totalActive.toLocaleString('en-AE')} jobs`} href="/jobs" />
         <div className="mt-5 flex flex-nowrap gap-6 overflow-x-auto scrollbar-hide border-b border-[#E5EEF0]">
           {[
             { l: 'All Jobs', h: '/jobs', active: true },
@@ -215,7 +216,7 @@ export default async function HomePage() {
         </section>
       )}
 
-      <EmployerCTA activeJobs={stats.totalActive} />
+      <EmployerCTA activeJobs={dataFailed ? null : stats.totalActive} />
       <WhatsAppSection />
       <HomeSeo />
       <EmailAlerts />
