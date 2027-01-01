@@ -1118,6 +1118,34 @@ export const companyFollowers = pgTable(
   ],
 );
 
+// ─── Professional network: connections and saved members ─
+export const networkConnections = pgTable(
+  'network_connections',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    requesterId: uuid('requester_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    addresseeId: uuid('addressee_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    status: varchar('status', { length: 12 }).default('pending').notNull(), // pending|accepted|declined
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    respondedAt: timestamp('responded_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('network_conn_pair_idx').on(t.requesterId, t.addresseeId),
+    index('network_conn_addressee_idx').on(t.addresseeId, t.status),
+  ],
+);
+
+export const networkSaved = pgTable(
+  'network_saved',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    savedUserId: uuid('saved_user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('network_saved_pair_idx').on(t.userId, t.savedUserId)],
+);
+
 // ─── AMA sessions (Phase 8) ──────────────────────────────
 export const amaSessions = pgTable(
   'ama_sessions',
