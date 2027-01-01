@@ -1,0 +1,151 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { useSession } from 'next-auth/react';
+import { toast } from 'sonner';
+import { CATEGORIES, EMIRATES, NETWORK_AVAILABLE_FOR, emirateBySlug, categoryBySlug, type NetworkAvailableFor } from '@ddots/shared';
+import { trpc } from '@/trpc/react';
+import { Button } from '@/components/ui/button';
+import { Input, Select } from '@/components/ui/primitives';
+
+const AVAIL_KEYS = Object.keys(NETWORK_AVAILABLE_FOR) as NetworkAvailableFor[];
+
+export function NetworkClient() {
+  const { status } = useSession();
+  const enabled = trpc.network.enabled.useQuery();
+  const [q, setQ] = useState('');
+  const [category, setCategory] = useState('');
+  const [emirate, setEmirate] = useState('');
+  const [avail, setAvail] = useState<NetworkAvailableFor[]>([]);
+  const [openToWork, setOpenToWork] = useState(false);
+  const [hiring, setHiring] = useState(false);
+  const [page, setPage] = useState(1);
+  const signedIn = status === 'authenticated' && enabled.data === true;
+
+  const stats = trpc.network.stats.useQuery(undefined, { enabled: signedIn });
+  const list = trpc.network.members.useQuery(
+    { q: q || undefined, category: category || undefined, emirate: emirate || undefined, availableFor: avail.length ? avail : undefined, openToWork: openToWork || undefined, hiring: hiring || undefined, page },
+    { enabled: signedIn },
+  );
+
+  if (enabled.isLoading || status === 'loading') return <div className="mx-auto max-w-5xl px-4 py-20 text-center text-sm text-navy-700/60">Loading…</div>;
+  if (!enabled.data) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-20 text-center">
+        <h1 className="font-display text-2xl font-bold text-navy-900">Professional Network</h1>
+        <p className="mt-2 text-navy-700/70">The member network is not open yet.</p>
+      </div>
+    );
+  }
+  if (status !== 'authenticated') {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-20 text-center">
+        <h1 className="font-display text-2xl font-bold text-navy-900">Professional Network</h1>
+        <p className="mt-2 text-navy-700/70">Log in to meet UAE professionals.</p>
+        <Button asChild className="mt-4"><Link href="/login?callbackUrl=/network">Log in</Link></Button>
+      </div>
+    );
+  }
+
+  const reset = () => setPage(1);
+  const toggleAvail = (k: NetworkAvailableFor) => { setAvail((a) => (a.includes(k) ? a.filter((x) => x !== k) : [...a, k])); reset(); };
+  const total = list.data?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / (list.data?.pageSize ?? 12)));
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8">
+      <h1 className="font-display text-3xl font-bold text-navy-900">Professional Network</h1>
+      <p className="mt-1 text-navy-700/70">Meet professionals in the UAE. Ask for a CV review, mentoring, advice or a referral.</p>
+
+      <div className="mt-5 grid grid-cols-3 gap-3 text-center">
+        {[['members', stats.data?.members], ['hiring', stats.data?.hiring], ['open to work', stats.data?.openToWork]].map(([l, n]) => (
+          <div key={l as string} className="rounded-xl bg-teal-50 p-4"><div className="text-2xl font-bold text-navy-900">{n ?? '—'}</div><div className="text-sm text-navy-700/70">{l}</div></div>
+        ))}
+      </div>
+
+      <MySettings />
+
+      <div className="mt-6 grid gap-6 md:grid-cols-[240px_1fr]">
+        <aside className="space-y-4 text-sm">
+          <Input placeholder="Search by name, skill or job title" value={q} onChange={(e) => { setQ(e.target.value); reset(); }} />
+          <div>
+            <div className="mb-2 font-semibold text-navy-900">Available for</div>
+            {AVAIL_KEYS.map((k) => (
+              <label key={k} className="flex items-center gap-2 py-0.5"><input type="checkbox" checked={avail.includes(k)} onChange={() => toggleAvail(k)} />{NETWORK_AVAILABLE_FOR[k]}</label>
+            ))}
+          </div>
+          <Select value={category} onChange={(e) => { setCategory(e.target.value); reset(); }}>
+            <option value="">All industries</option>
+            {CATEGORIES.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+          </Select>
+          <Select value={emirate} onChange={(e) => { setEmirate(e.target.value); reset(); }}>
+            <option value="">All emirates</option>
+            {EMIRATES.map((e) => <option key={e.slug} value={e.slug}>{e.name}</option>)}
+          </Select>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={openToWork} onChange={(e) => { setOpenToWork(e.target.checked); reset(); }} />Open to work</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={hiring} onChange={(e) => { setHiring(e.target.checked); reset(); }} />Hiring</label>
+        </aside>
+
+        <section>
+          <div className="mb-3 text-sm text-navy-700/70">{list.isLoading ? 'Loading…' : `${total} member${total === 1 ? '' : 's'}`}</div>
+          {list.isError && <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">Could not load members. Please try again.</div>}
+          {list.data && total === 0 && <div className="rounded-lg border bg-white p-6 text-center text-sm text-navy-700/70">No members match yet. Members appear here once they join the network from this page.</div>}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {list.data?.members.map((m) => (
+              <div key={m.username} className="rounded-xl border bg-white p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="text-base font-semibold text-navy-900">{m.name}</div>
+                  <div className="flex shrink-0 gap-1">
+                    {m.openToWork && <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">Open to work</span>}
+                    {m.isHiring && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">Hiring</span>}
+                  </div>
+                </div>
+                {m.headline && <div className="mt-1 text-sm text-navy-700">{m.headline}</div>}
+                <div className="mt-1 text-xs text-navy-700/60">
+                  {[m.emirateSlug && emirateBySlug(m.emirateSlug)?.name, m.categorySlug && categoryBySlug(m.categorySlug)?.name, m.yearsExperience ? `${m.yearsExperience}+ yrs` : null].filter(Boolean).join(' · ')}
+                </div>
+                {m.skills.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{m.skills.map((s) => <span key={s} className="rounded bg-gray-100 px-1.5 py-0.5 text-xs">{s}</span>)}</div>}
+                {m.availableFor.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{m.availableFor.map((k) => <span key={k} className="rounded-full bg-teal-50 px-2 py-0.5 text-xs text-teal-800">{NETWORK_AVAILABLE_FOR[k as NetworkAvailableFor] ?? k}</span>)}</div>}
+                <Button asChild size="sm" className="mt-3"><Link href={`/talent/${m.username}`}>View profile</Link></Button>
+              </div>
+            ))}
+          </div>
+          {pages > 1 && (
+            <div className="mt-5 flex items-center justify-center gap-3 text-sm">
+              <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
+              <span>Page {page} of {pages}</span>
+              <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</Button>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function MySettings() {
+  const utils = trpc.useUtils();
+  const mine = trpc.network.mySettings.useQuery();
+  const save = trpc.network.updateMySettings.useMutation({
+    onSuccess: () => { toast.success('Network settings saved'); void utils.network.invalidate(); },
+    onError: (e) => toast.error(e.message),
+  });
+  const [draft, setDraft] = useState<{ optIn: boolean; avail: NetworkAvailableFor[]; hiring: boolean } | null>(null);
+  if (mine.isLoading || !mine.data) return null; // employers/admins or missing profile: nothing to edit here
+  const cur = draft ?? { optIn: mine.data.networkOptIn, avail: mine.data.availableFor as NetworkAvailableFor[], hiring: mine.data.isHiring };
+
+  return (
+    <div className="mt-6 rounded-xl border bg-white p-4 text-sm">
+      <div className="font-semibold text-navy-900">Your network profile</div>
+      <label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={cur.optIn} onChange={(e) => setDraft({ ...cur, optIn: e.target.checked })} />List me in the member network. This makes my profile public (name, headline, area, skills); my phone, email and CV stay private</label>
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+        {AVAIL_KEYS.map((k) => (
+          <label key={k} className="flex items-center gap-1.5"><input type="checkbox" checked={cur.avail.includes(k)} onChange={() => setDraft({ ...cur, avail: cur.avail.includes(k) ? cur.avail.filter((x) => x !== k) : [...cur.avail, k] })} />{NETWORK_AVAILABLE_FOR[k]}</label>
+        ))}
+      </div>
+      <label className="mt-3 flex items-center gap-2"><input type="checkbox" checked={cur.hiring} onChange={(e) => setDraft({ ...cur, hiring: e.target.checked })} />I am hiring</label>
+      <Button size="sm" className="mt-3" disabled={save.isPending || !draft} onClick={() => draft && save.mutate({ networkOptIn: draft.optIn, availableFor: draft.avail, isHiring: draft.hiring })}>Save</Button>
+    </div>
+  );
+}
