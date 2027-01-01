@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { jobseekerProfiles, users, networkConnections, networkSaved, eq, and, or, desc, count, inArray, sql } from '@ddots/db';
+import { jobseekerProfiles, users, networkConnections, networkSaved, networkBlocks, networkReports, eq, and, or, desc, count, inArray, sql } from '@ddots/db';
 import { NETWORK_AVAILABLE_FOR_KEYS } from '@ddots/shared';
-import { router, protectedProcedure, publicProcedure } from '../trpc';
+import { router, protectedProcedure, publicProcedure, adminProcedure } from '../trpc';
 import { isEnabled } from '../lib/feature-flags-server';
 import { notify } from '../lib/helpers';
 
@@ -33,6 +33,15 @@ async function listedUserId(db: Db, username: string): Promise<string> {
   });
   if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'Member not found.' });
   return row.userId;
+}
+
+/** True when either member has blocked the other. */
+async function isBlockedPair(db: Db, a: string, b: string): Promise<boolean> {
+  const row = await db.query.networkBlocks.findFirst({
+    where: or(and(eq(networkBlocks.blockerId, a), eq(networkBlocks.blockedId, b)), and(eq(networkBlocks.blockerId, b), eq(networkBlocks.blockedId, a))),
+    columns: { id: true },
+  });
+  return !!row;
 }
 
 /** Network actions are for jobseeker accounts (same as joining). */
@@ -69,6 +78,7 @@ export const networkRouter = router({
     .query(async ({ ctx, input }) => {
       await assertNetwork(ctx.session.user.id);
       const conds = [listed()];
+      conds.push(sql`NOT EXISTS (SELECT 1 FROM ${networkBlocks} b WHERE (b.blocker_id = ${ctx.session.user.id} AND b.blocked_id = ${jobseekerProfiles.userId}) OR (b.blocked_id = ${ctx.session.user.id} AND b.blocker_id = ${jobseekerProfiles.userId}))`);
       if (input.category) conds.push(eq(jobseekerProfiles.categorySlug, input.category));
       if (input.emirate) conds.push(eq(jobseekerProfiles.emirateSlug, input.emirate));
       if (input.openToWork) conds.push(eq(jobseekerProfiles.openToWork, true));
@@ -138,6 +148,7 @@ export const networkRouter = router({
     assertMember(ctx.session.user.role);
     const target = await listedUserId(ctx.db, input.username);
     if (target === me) throw new TRPCError({ code: 'BAD_REQUEST', message: 'You cannot connect with yourself.' });
+    if (await isBlockedPair(ctx.db, me, target)) throw new TRPCError({ code: 'NOT_FOUND', message: 'Member not found.' });
     const existing = await ctx.db.query.networkConnections.findFirst({
       where: or(and(eq(networkConnections.requesterId, me), eq(networkConnections.addresseeId, target)), and(eq(networkConnections.requesterId, target), eq(networkConnections.addresseeId, me))),
     });
@@ -225,6 +236,61 @@ export const networkRouter = router({
       with: { user: { columns: { name: true } } },
     });
     return profs.map((p) => ({ username: p.username as string, name: p.user?.name ?? 'Member', headline: p.headline }));
+  }),
+
+  /** Block a member: removes any connection and saved entry, hides both from each other. */
+  block: protectedProcedure.input(z.object({ username: z.string().min(1).max(50) })).mutation(async ({ ctx, input }) => {
+    const me = ctx.session.user.id;
+    await assertNetwork(me);
+    const prof = await ctx.db.query.jobseekerProfiles.findFirst({ where: eq(jobseekerProfiles.username, input.username), columns: { userId: true } });
+    if (!prof || prof.userId === me) throw new TRPCError({ code: 'NOT_FOUND', message: 'Member not found.' });
+    const other = prof.userId;
+    await ctx.db.insert(networkBlocks).values({ blockerId: me, blockedId: other }).onConflictDoNothing();
+    await ctx.db.delete(networkConnections).where(or(and(eq(networkConnections.requesterId, me), eq(networkConnections.addresseeId, other)), and(eq(networkConnections.requesterId, other), eq(networkConnections.addresseeId, me))));
+    await ctx.db.delete(networkSaved).where(or(and(eq(networkSaved.userId, me), eq(networkSaved.savedUserId, other)), and(eq(networkSaved.userId, other), eq(networkSaved.savedUserId, me))));
+    return { ok: true };
+  }),
+
+  unblock: protectedProcedure.input(z.object({ username: z.string().min(1).max(50) })).mutation(async ({ ctx, input }) => {
+    const me = ctx.session.user.id;
+    await assertNetwork(me);
+    const prof = await ctx.db.query.jobseekerProfiles.findFirst({ where: eq(jobseekerProfiles.username, input.username), columns: { userId: true } });
+    if (!prof) throw new TRPCError({ code: 'NOT_FOUND' });
+    await ctx.db.delete(networkBlocks).where(and(eq(networkBlocks.blockerId, me), eq(networkBlocks.blockedId, prof.userId)));
+    return { ok: true };
+  }),
+
+  /** Members I blocked (so they can be unblocked). */
+  myBlocks: protectedProcedure.query(async ({ ctx }) => {
+    const me = ctx.session.user.id;
+    await assertNetwork(me);
+    const rows = await ctx.db.select({ id: networkBlocks.blockedId }).from(networkBlocks).where(eq(networkBlocks.blockerId, me)).limit(200);
+    if (!rows.length) return [];
+    const profs = await ctx.db.query.jobseekerProfiles.findMany({
+      where: inArray(jobseekerProfiles.userId, rows.map((r) => r.id)),
+      columns: { username: true },
+      with: { user: { columns: { name: true } } },
+    });
+    return profs.filter((p) => p.username).map((p) => ({ username: p.username as string, name: p.user?.name ?? 'Member' }));
+  }),
+
+  /** Report a member to the moderators. Max 10 reports per day per reporter. */
+  report: protectedProcedure
+    .input(z.object({ username: z.string().min(1).max(50), reason: z.enum(['spam', 'fake', 'harassment', 'scam', 'other']), details: z.string().trim().max(1000).optional() }))
+    .mutation(async ({ ctx, input }) => {
+      const me = ctx.session.user.id;
+      await assertNetwork(me);
+      const prof = await ctx.db.query.jobseekerProfiles.findFirst({ where: eq(jobseekerProfiles.username, input.username), columns: { userId: true } });
+      if (!prof || prof.userId === me) throw new TRPCError({ code: 'NOT_FOUND', message: 'Member not found.' });
+      const [{ value: today } = { value: 0 }] = await ctx.db.select({ value: count() }).from(networkReports).where(and(eq(networkReports.reporterId, me), sql`${networkReports.createdAt} > now() - interval '1 day'`));
+      if (today >= 10) throw new TRPCError({ code: 'TOO_MANY_REQUESTS', message: 'Report limit reached for today.' });
+      await ctx.db.insert(networkReports).values({ reporterId: me, reportedId: prof.userId, reason: input.reason, details: input.details });
+      return { ok: true };
+    }),
+
+  /** Moderator view of open reports. */
+  adminReports: adminProcedure.query(async ({ ctx }) => {
+    return ctx.db.select().from(networkReports).where(eq(networkReports.status, 'open')).orderBy(desc(networkReports.createdAt)).limit(100);
   }),
 
   /** The current user's own network settings. */
