@@ -24,7 +24,7 @@ export function ProfileStep({ onDone }: { onDone: () => void }) {
   const [years, setYears] = useState('');
   const [skills, setSkills] = useState('');
   const [bio, setBio] = useState('');
-  const [joinNetwork, setJoinNetwork] = useState(true);
+  const [joinNetwork, setJoinNetwork] = useState(false); // explicit opt-in: never pre-ticked
   const [avail, setAvail] = useState<NetworkAvailableFor[]>([]);
   const [filled, setFilled] = useState(false);
 
