@@ -8,8 +8,9 @@ import { CATEGORIES, EMIRATES, NETWORK_AVAILABLE_FOR, emirateBySlug, categoryByS
 import { trpc } from '@/trpc/react';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/primitives';
+import { FeedTab } from './feed-tab';
 
-type Tab = 'members' | 'connections' | 'saved';
+type Tab = 'feed' | 'members' | 'connections' | 'saved';
 const AVAIL_KEYS = Object.keys(NETWORK_AVAILABLE_FOR) as NetworkAvailableFor[];
 
 export function NetworkClient() {
@@ -25,7 +26,7 @@ export function NetworkClient() {
   const signedIn = status === 'authenticated' && enabled.data === true;
   const [tab, setTab] = useState<Tab>(() => {
     const t = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('tab');
-    return t === 'connections' || t === 'requests' || t === 'saved' ? (t === 'requests' ? 'connections' : t) : 'members';
+    return t === 'connections' || t === 'requests' || t === 'saved' || t === 'members' ? (t === 'requests' ? 'connections' : t) : 'feed';
   });
   const utils = trpc.useUtils();
   const refresh = () => { void utils.network.members.invalidate(); void utils.network.myConnections.invalidate(); void utils.network.mySaved.invalidate(); };
@@ -87,7 +88,7 @@ export function NetworkClient() {
       <MySettings />
 
       <div className="mt-6 flex gap-2 border-b text-sm">
-        {([['members', 'Members'], ['connections', `My connections${myConns.data?.requests.length ? ` (${myConns.data.requests.length} new)` : ''}`], ['saved', 'Saved']] as [Tab, string][]).map(([k, l]) => (
+        {([['feed', 'Feed'], ['members', 'Members'], ['connections', `My connections${myConns.data?.requests.length ? ` (${myConns.data.requests.length} new)` : ''}`], ['saved', 'Saved']] as [Tab, string][]).map(([k, l]) => (
           <button key={k} type="button" onClick={() => setTab(k)} className={`-mb-px border-b-2 px-3 py-2 font-medium ${tab === k ? 'border-teal-600 text-navy-900' : 'border-transparent text-navy-700/60 hover:text-navy-900'}`}>{l}</button>
         ))}
       </div>
@@ -143,6 +144,8 @@ export function NetworkClient() {
           )}
         </div>
       )}
+
+      {tab === 'feed' && <FeedTab />}
 
       {tab === 'saved' && (
         <div className="mt-6">

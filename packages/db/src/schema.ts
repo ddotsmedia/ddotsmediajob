@@ -1172,6 +1172,56 @@ export const networkReports = pgTable(
   (t) => [index('network_reports_status_idx').on(t.status, t.createdAt)],
 );
 
+// ─── Professional network: feed ──────────────────────────
+export const networkPosts = pgTable(
+  'network_posts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    authorId: uuid('author_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    body: text('body').notNull(),
+    jobId: uuid('job_id').references(() => jobs.id, { onDelete: 'set null' }),
+    repostOfId: uuid('repost_of_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [index('network_posts_created_idx').on(t.createdAt), index('network_posts_author_idx').on(t.authorId, t.createdAt)],
+);
+
+export const networkPostLikes = pgTable(
+  'network_post_likes',
+  {
+    postId: uuid('post_id').notNull().references(() => networkPosts.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    reaction: varchar('reaction', { length: 10 }).default('like').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('network_post_likes_pk').on(t.postId, t.userId)],
+);
+
+export const networkPostComments = pgTable(
+  'network_post_comments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    postId: uuid('post_id').notNull().references(() => networkPosts.id, { onDelete: 'cascade' }),
+    authorId: uuid('author_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    parentId: uuid('parent_id'),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [index('network_post_comments_post_idx').on(t.postId, t.createdAt)],
+);
+
+export const networkFollows = pgTable(
+  'network_follows',
+  {
+    followerId: uuid('follower_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    followeeId: uuid('followee_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('network_follows_pk').on(t.followerId, t.followeeId), index('network_follows_followee_idx').on(t.followeeId)],
+);
+
 // ─── AMA sessions (Phase 8) ──────────────────────────────
 export const amaSessions = pgTable(
   'ama_sessions',
