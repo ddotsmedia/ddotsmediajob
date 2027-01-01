@@ -8,6 +8,7 @@ import { Logo } from './logo';
 import { Button } from './ui/button';
 import { NotificationBell } from './notification-bell';
 import { SavedJobsIndicator } from './saved-jobs-indicator';
+import { NetworkLink } from './network-link';
 import { DesktopMegaNav, MobileMegaNav } from './mega-nav';
 import { useLocale, ARABIC_ENABLED } from '@/lib/i18n';
 
@@ -64,6 +65,7 @@ export function SiteHeader() {
             {/* Renders its own link to /saved and hides itself at zero, so it needs
                 no wrapper — nesting it in a <Link> would nest anchors. Outside the
                 session check: guest bookmarks are the whole point. */}
+            <NetworkLink className="text-sm font-semibold text-navy-800 hover:text-teal-700" />
             <SavedJobsIndicator />
             <LangToggle />
             <Button asChild variant="accent" size="sm">
