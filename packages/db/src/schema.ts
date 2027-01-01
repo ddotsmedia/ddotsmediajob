@@ -1146,6 +1146,32 @@ export const networkSaved = pgTable(
   (t) => [uniqueIndex('network_saved_pair_idx').on(t.userId, t.savedUserId)],
 );
 
+// ─── Professional network: blocks and reports ────────────
+export const networkBlocks = pgTable(
+  'network_blocks',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    blockerId: uuid('blocker_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    blockedId: uuid('blocked_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('network_blocks_pair_idx').on(t.blockerId, t.blockedId), index('network_blocks_blocked_idx').on(t.blockedId)],
+);
+
+export const networkReports = pgTable(
+  'network_reports',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    reporterId: uuid('reporter_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    reportedId: uuid('reported_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    reason: varchar('reason', { length: 20 }).notNull(), // spam|fake|harassment|scam|other
+    details: text('details'),
+    status: varchar('status', { length: 12 }).default('open').notNull(), // open|resolved
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('network_reports_status_idx').on(t.status, t.createdAt)],
+);
+
 // ─── AMA sessions (Phase 8) ──────────────────────────────
 export const amaSessions = pgTable(
   'ama_sessions',
