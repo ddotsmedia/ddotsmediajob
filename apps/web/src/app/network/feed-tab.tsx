@@ -7,6 +7,7 @@ import type { inferRouterOutputs } from '@trpc/server';
 import type { AppRouter } from '@ddots/api';
 import { trpc } from '@/trpc/react';
 import { Button } from '@/components/ui/button';
+import { Suggestions } from './suggestions';
 
 type Scope = 'all' | 'following';
 
@@ -34,6 +35,7 @@ export function FeedTab() {
 
   return (
     <div className="mt-6 max-w-2xl space-y-4">
+      <Suggestions />
       <div className="rounded-xl border bg-white p-4">
         <textarea value={body} maxLength={2000} rows={3} onChange={(e) => setBody(e.target.value)} placeholder="Share an update, a tip or a vacancy you know about" className="w-full rounded-md border border-navy-200 p-2 text-sm" />
         <div className="mt-2 flex items-center justify-between text-xs text-navy-700/60">
