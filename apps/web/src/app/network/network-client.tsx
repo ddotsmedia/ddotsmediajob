@@ -34,6 +34,12 @@ export function NetworkClient() {
   const removeConn = trpc.network.removeConnection.useMutation({ onSuccess: refresh, onError: onErr });
   const respond = trpc.network.respond.useMutation({ onSuccess: refresh, onError: onErr });
   const save = trpc.network.save.useMutation({ onSuccess: refresh, onError: onErr });
+  const [reporting, setReporting] = useState<string | null>(null);
+  const [reason, setReason] = useState<'spam' | 'fake' | 'harassment' | 'scam' | 'other'>('spam');
+  const block = trpc.network.block.useMutation({ onSuccess: () => { toast.success('Member blocked'); refresh(); void utils.network.myBlocks.invalidate(); }, onError: onErr });
+  const unblock = trpc.network.unblock.useMutation({ onSuccess: () => { refresh(); void utils.network.myBlocks.invalidate(); }, onError: onErr });
+  const report = trpc.network.report.useMutation({ onSuccess: () => { toast.success('Report sent. Thank you.'); setReporting(null); }, onError: onErr });
+  const myBlocks = trpc.network.myBlocks.useQuery(undefined, { enabled: signedIn && tab === 'connections' });
   const myConns = trpc.network.myConnections.useQuery(undefined, { enabled: signedIn });
   const mySaved = trpc.network.mySaved.useQuery(undefined, { enabled: signedIn && tab === 'saved' });
 
@@ -113,6 +119,17 @@ export function NetworkClient() {
               </div>
             ))}
           </div>
+          {!!myBlocks.data?.length && (
+            <div>
+              <h2 className="mb-2 font-semibold text-navy-900">Blocked members</h2>
+              {myBlocks.data.map((c) => (
+                <div key={c.username} className="mb-2 flex items-center justify-between gap-3 rounded-xl border bg-white p-3">
+                  <div className="font-semibold text-navy-900">{c.name}</div>
+                  <Button size="sm" variant="outline" onClick={() => unblock.mutate({ username: c.username })}>Unblock</Button>
+                </div>
+              ))}
+            </div>
+          )}
           {!!myConns.data?.sent.length && (
             <div>
               <h2 className="mb-2 font-semibold text-navy-900">Waiting for a reply</h2>
@@ -189,7 +206,17 @@ export function NetworkClient() {
                   {m.relation === 'pending_out' && <Button size="sm" variant="outline" onClick={() => removeConn.mutate({ username: m.username })}>Requested · Cancel</Button>}
                   {m.relation === 'connected' && <span className="self-center text-xs font-medium text-teal-700">Connected</span>}
                   {m.relation !== 'self' && <Button size="sm" variant="ghost" onClick={() => save.mutate({ username: m.username, saved: !m.saved })}>{m.saved ? 'Saved' : 'Save'}</Button>}
+                  {m.relation !== 'self' && <Button size="sm" variant="ghost" onClick={() => setReporting(reporting === m.username ? null : m.username)}>Report</Button>}
+                  {m.relation !== 'self' && <Button size="sm" variant="ghost" onClick={() => { if (window.confirm(`Block ${m.name}? You will not see each other in the network.`)) block.mutate({ username: m.username }); }}>Block</Button>}
                 </div>
+                {reporting === m.username && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 p-2 text-xs">
+                    <Select value={reason} onChange={(e) => setReason(e.target.value as typeof reason)}>
+                      <option value="spam">Spam</option><option value="fake">Fake profile</option><option value="harassment">Harassment</option><option value="scam">Scam</option><option value="other">Other</option>
+                    </Select>
+                    <Button size="sm" disabled={report.isPending} onClick={() => report.mutate({ username: m.username, reason })}>Send report</Button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
