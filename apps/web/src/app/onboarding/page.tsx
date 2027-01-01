@@ -14,6 +14,7 @@ import { trpc } from '@/trpc/react';
 import { UploadButton } from '@/lib/uploadthing-client';
 import { validateCvUpload } from '@/lib/validate-cv-upload';
 import { Button } from '@/components/ui/button';
+import { ProfileStep } from './profile-step';
 
 type Intent = 'jobseeker' | 'employer';
 
@@ -67,7 +68,7 @@ export default function OnboardingPage() {
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not switch to employer');
     }
-    setStep(2);
+    setStep(3);
   }
 
   async function finish() {
@@ -85,7 +86,7 @@ export default function OnboardingPage() {
     <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-2xl flex-col px-4 py-8">
       {/* Progress dots */}
       <div className="mb-8 flex items-center justify-center gap-2">
-        {[0, 1, 2].map((i) => (
+        {(isEmployer ? [0, 3] : [0, 1, 2, 3]).map((i) => (
           <span key={i} className={`h-2 rounded-full transition-all ${i === step ? 'w-8 bg-teal-500' : i < step ? 'w-2 bg-teal-500' : 'w-2 bg-navy-200'}`} />
         ))}
       </div>
@@ -146,8 +147,11 @@ export default function OnboardingPage() {
         </div>
       )}
 
-      {/* Step 3 — confirmation */}
-      {step === 2 && (
+      {/* Step 3 — professional profile (jobseekers only) */}
+      {step === 2 && <ProfileStep onDone={() => setStep(3)} />}
+
+      {/* Step 4 — confirmation */}
+      {step === 3 && (
         <div className="text-center">
           <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-50 text-green-600"><CheckCircle2 className="h-9 w-9" /></span>
           <h1 className="mt-4 font-display text-2xl font-bold text-navy-900">You&apos;re all set!</h1>
