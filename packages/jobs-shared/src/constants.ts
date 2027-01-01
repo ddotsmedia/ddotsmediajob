@@ -188,3 +188,17 @@ export type ReportStatus = (typeof REPORT_STATUSES)[number];
 // Employer verification tiers (audit Phase 4). Ordered least→most trusted.
 export const COMPANY_VERIFICATION_TIERS = ['unverified', 'pending', 'basic', 'enhanced', 'pro'] as const;
 export type CompanyVerificationTier = (typeof COMPANY_VERIFICATION_TIERS)[number];
+
+// Professional network: what a member is available to help with (stored as keys).
+export const NETWORK_AVAILABLE_FOR = {
+  cv_review: 'CV review',
+  mentoring: 'Mentoring',
+  career_advice: 'Career advice',
+  interview_practice: 'Interview practice',
+  job_referral: 'Job referral',
+  business_advice: 'Business advice',
+  newcomer_guidance: 'Newcomer guidance',
+  visa_guidance: 'Visa process guidance',
+} as const;
+export type NetworkAvailableFor = keyof typeof NETWORK_AVAILABLE_FOR;
+export const NETWORK_AVAILABLE_FOR_KEYS = Object.keys(NETWORK_AVAILABLE_FOR) as [NetworkAvailableFor, ...NetworkAvailableFor[]];
