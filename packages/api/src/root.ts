@@ -37,6 +37,7 @@ import { learnRouter } from './routers/learn';
 import { employerAtsRouter } from './routers/employer-ats';
 import { communityHubRouter } from './routers/community-hub';
 import { networkRouter } from './routers/network';
+import { networkDiscoverRouter } from './routers/network-discover';
 import { networkFeedRouter } from './routers/network-feed';
 import { feedbackRouter } from './routers/feedback';
 
@@ -79,6 +80,7 @@ export const appRouter = router({
   employerAts: employerAtsRouter,
   communityHub: communityHubRouter,
   network: networkRouter,
+  networkDiscover: networkDiscoverRouter,
   networkFeed: networkFeedRouter,
   feedback: feedbackRouter,
 });
