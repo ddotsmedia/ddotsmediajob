@@ -14,7 +14,8 @@ import { cn } from '@/lib/utils';
 export function RegisterForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [role, setRole] = useState<'jobseeker' | 'employer'>('jobseeker');
+  const [role, setRole] = useState<'jobseeker' | 'employer'>(() =>
+    searchParams.get('role') === 'employer' || searchParams.get('callbackUrl')?.startsWith('/employer/post') ? 'employer' : 'jobseeker');
   const register = trpc.auth.register.useMutation();
   const createAlert = trpc.alerts.create.useMutation();
   const stats = trpc.jobs.stats.useQuery(undefined, { staleTime: 300_000 });
