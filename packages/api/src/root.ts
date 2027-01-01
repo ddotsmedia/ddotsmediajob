@@ -36,6 +36,7 @@ import { cultureRouter } from './routers/culture';
 import { learnRouter } from './routers/learn';
 import { employerAtsRouter } from './routers/employer-ats';
 import { communityHubRouter } from './routers/community-hub';
+import { networkRouter } from './routers/network';
 import { feedbackRouter } from './routers/feedback';
 
 export const appRouter = router({
@@ -76,6 +77,7 @@ export const appRouter = router({
   learn: learnRouter,
   employerAts: employerAtsRouter,
   communityHub: communityHubRouter,
+  network: networkRouter,
   feedback: feedbackRouter,
 });
 
