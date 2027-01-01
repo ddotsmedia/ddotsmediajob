@@ -12,6 +12,7 @@ import { FeatureCards } from '@/components/home/feature-cards';
 import { CategoryGrid } from '@/components/home/category-grid';
 import { groupCount, membersLabel } from '@/config/platform-stats';
 import { EmployerCTA } from '@/components/home/employer-cta';
+import { NetworkBanner } from '@/components/network-link';
 import { WhatsAppSection } from '@/components/home/whatsapp-section';
 import { EmailAlerts } from '@/components/home/email-alerts';
 import { HomeSeo, HOME_FAQ } from '@/components/home/home-seo';
@@ -216,6 +217,7 @@ export default async function HomePage() {
         </section>
       )}
 
+      <NetworkBanner />
       <EmployerCTA activeJobs={dataFailed ? null : stats.totalActive} />
       <WhatsAppSection />
       <HomeSeo />
