@@ -244,8 +244,12 @@ export const jobseekerProfiles = pgTable('jobseeker_profiles', {
   lastActive: timestamp('last_active', { withTimezone: true }).defaultNow().notNull(),
   profileCompletedAt: timestamp('profile_completed_at', { withTimezone: true }),
   profileViews: integer('profile_views').default(0).notNull(),
+  // Professional network (opt-in; nobody is listed until networkOptIn = true)
+  networkOptIn: boolean('network_opt_in').default(false).notNull(),
+  availableFor: jsonb('available_for').$type<string[]>().default([]).notNull(),
+  isHiring: boolean('is_hiring').default(false).notNull(),
   ...timestamps,
-}, (t) => [index('jobseeker_username_idx').on(t.username), index('jobseeker_visibility_idx').on(t.visibility)]);
+}, (t) => [index('jobseeker_username_idx').on(t.username), index('jobseeker_visibility_idx').on(t.visibility), index('jobseeker_network_idx').on(t.networkOptIn)]);
 
 // ─── CV view logs (employer viewed a candidate) ──────────
 export const cvViewLogs = pgTable('cv_view_logs', {
