@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { jobseekerProfiles, users, eq, and, desc, count, sql } from '@ddots/db';
+import { jobseekerProfiles, users, networkConnections, networkSaved, eq, and, or, desc, count, inArray, sql } from '@ddots/db';
 import { NETWORK_AVAILABLE_FOR_KEYS } from '@ddots/shared';
 import { router, protectedProcedure, publicProcedure } from '../trpc';
 import { isEnabled } from '../lib/feature-flags-server';
+import { notify } from '../lib/helpers';
 
 const PAGE_SIZE = 12;
+const MAX_PENDING_OUT = 25;
 
 /** The whole network is dark unless the "network" flag is on for this viewer. */
 async function assertNetwork(userId: string | null | undefined) {
@@ -20,6 +22,23 @@ const listed = () =>
     sql`${jobseekerProfiles.username} IS NOT NULL`,
     sql`EXISTS (SELECT 1 FROM ${users} u WHERE u.id = ${jobseekerProfiles.userId} AND u.role = 'jobseeker')`,
   );
+
+type Db = typeof import('@ddots/db').db;
+
+/** Resolve a listed member's user id from their username (404 if not listed). */
+async function listedUserId(db: Db, username: string): Promise<string> {
+  const row = await db.query.jobseekerProfiles.findFirst({
+    where: and(eq(jobseekerProfiles.username, username), listed()),
+    columns: { userId: true },
+  });
+  if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'Member not found.' });
+  return row.userId;
+}
+
+/** Network actions are for jobseeker accounts (same as joining). */
+function assertMember(role: string | undefined) {
+  if (role !== 'jobseeker') throw new TRPCError({ code: 'FORBIDDEN', message: 'The member network is open to jobseeker accounts for now.' });
+}
 
 export const networkRouter = router({
   /** Is the network turned on for the current viewer? (drives nav links and page gating) */
@@ -70,11 +89,33 @@ export const networkRouter = router({
           with: { user: { columns: { name: true, image: true } } },
         }),
       ]);
+      const me = ctx.session.user.id;
+      const ids = rows.map((r) => r.userId);
+      const [conns, savedRows] = ids.length
+        ? await Promise.all([
+            ctx.db
+              .select({ requesterId: networkConnections.requesterId, addresseeId: networkConnections.addresseeId, status: networkConnections.status })
+              .from(networkConnections)
+              .where(or(and(eq(networkConnections.requesterId, me), inArray(networkConnections.addresseeId, ids)), and(eq(networkConnections.addresseeId, me), inArray(networkConnections.requesterId, ids)))),
+            ctx.db.select({ id: networkSaved.savedUserId }).from(networkSaved).where(and(eq(networkSaved.userId, me), inArray(networkSaved.savedUserId, ids))),
+          ])
+        : [[], []];
+      const savedSet = new Set(savedRows.map((x) => x.id));
+      const relationOf = (uid: string): 'none' | 'self' | 'pending_out' | 'pending_in' | 'connected' => {
+        if (uid === me) return 'self';
+        const c = conns.find((x) => (x.requesterId === me && x.addresseeId === uid) || (x.addresseeId === me && x.requesterId === uid));
+        if (!c) return 'none';
+        if (c.status === 'accepted') return 'connected';
+        if (c.status === 'pending') return c.requesterId === me ? 'pending_out' : 'pending_in';
+        return 'none'; // declined: shown as none, request endpoint silently ignores repeats
+      };
       return {
         total: Number(total?.n ?? 0),
         page: input.page,
         pageSize: PAGE_SIZE,
         members: rows.map((r) => ({
+          relation: relationOf(r.userId),
+          saved: savedSet.has(r.userId),
           username: r.username as string,
           name: r.user?.name ?? 'Member',
           image: r.user?.image ?? null,
@@ -89,6 +130,102 @@ export const networkRouter = router({
         })),
       };
     }),
+
+  /** Send a connection request (or accept if they already asked you). */
+  connect: protectedProcedure.input(z.object({ username: z.string().min(1).max(50) })).mutation(async ({ ctx, input }) => {
+    const me = ctx.session.user.id;
+    await assertNetwork(me);
+    assertMember(ctx.session.user.role);
+    const target = await listedUserId(ctx.db, input.username);
+    if (target === me) throw new TRPCError({ code: 'BAD_REQUEST', message: 'You cannot connect with yourself.' });
+    const existing = await ctx.db.query.networkConnections.findFirst({
+      where: or(and(eq(networkConnections.requesterId, me), eq(networkConnections.addresseeId, target)), and(eq(networkConnections.requesterId, target), eq(networkConnections.addresseeId, me))),
+    });
+    if (existing) {
+      if (existing.status === 'pending' && existing.addresseeId === me) {
+        await ctx.db.update(networkConnections).set({ status: 'accepted', respondedAt: new Date() }).where(eq(networkConnections.id, existing.id));
+        return { status: 'connected' as const };
+      }
+      return { status: existing.status === 'accepted' ? ('connected' as const) : ('pending_out' as const) };
+    }
+    const [{ value: pending } = { value: 0 }] = await ctx.db.select({ value: count() }).from(networkConnections).where(and(eq(networkConnections.requesterId, me), eq(networkConnections.status, 'pending')));
+    if (pending >= MAX_PENDING_OUT) throw new TRPCError({ code: 'TOO_MANY_REQUESTS', message: 'Too many pending requests. Wait for replies first.' });
+    await ctx.db.insert(networkConnections).values({ requesterId: me, addresseeId: target }).onConflictDoNothing();
+    await notify(target, 'network-request', `${ctx.session.user.name ?? 'A member'} wants to connect`, { link: '/network?tab=requests' });
+    return { status: 'pending_out' as const };
+  }),
+
+  /** Accept or decline a request sent to you. */
+  respond: protectedProcedure.input(z.object({ id: z.string().uuid(), accept: z.boolean() })).mutation(async ({ ctx, input }) => {
+    const me = ctx.session.user.id;
+    await assertNetwork(me);
+    const row = await ctx.db.query.networkConnections.findFirst({ where: and(eq(networkConnections.id, input.id), eq(networkConnections.addresseeId, me), eq(networkConnections.status, 'pending')) });
+    if (!row) throw new TRPCError({ code: 'NOT_FOUND' });
+    await ctx.db.update(networkConnections).set({ status: input.accept ? 'accepted' : 'declined', respondedAt: new Date() }).where(eq(networkConnections.id, row.id));
+    if (input.accept) await notify(row.requesterId, 'network-accepted', `${ctx.session.user.name ?? 'A member'} accepted your request`, { link: '/network?tab=connections' });
+    return { ok: true };
+  }),
+
+  /** Cancel your request or remove a connection. */
+  removeConnection: protectedProcedure.input(z.object({ username: z.string().min(1).max(50) })).mutation(async ({ ctx, input }) => {
+    const me = ctx.session.user.id;
+    await assertNetwork(me);
+    const prof = await ctx.db.query.jobseekerProfiles.findFirst({ where: eq(jobseekerProfiles.username, input.username), columns: { userId: true } });
+    if (!prof) throw new TRPCError({ code: 'NOT_FOUND' });
+    await ctx.db.delete(networkConnections).where(or(and(eq(networkConnections.requesterId, me), eq(networkConnections.addresseeId, prof.userId)), and(eq(networkConnections.requesterId, prof.userId), eq(networkConnections.addresseeId, me))));
+    return { ok: true };
+  }),
+
+  /** My accepted connections and incoming requests. Only still-listed members are shown. */
+  myConnections: protectedProcedure.query(async ({ ctx }) => {
+    const me = ctx.session.user.id;
+    await assertNetwork(me);
+    const rows = await ctx.db
+      .select()
+      .from(networkConnections)
+      .where(and(or(eq(networkConnections.requesterId, me), eq(networkConnections.addresseeId, me)), inArray(networkConnections.status, ['pending', 'accepted'])))
+      .orderBy(desc(networkConnections.createdAt))
+      .limit(200);
+    const otherIds = [...new Set(rows.map((r) => (r.requesterId === me ? r.addresseeId : r.requesterId)))];
+    const profs = otherIds.length
+      ? await ctx.db.query.jobseekerProfiles.findMany({
+          where: and(inArray(jobseekerProfiles.userId, otherIds), listed()),
+          columns: { userId: true, username: true, headline: true },
+          with: { user: { columns: { name: true } } },
+        })
+      : [];
+    const byId = new Map(profs.map((p) => [p.userId, p]));
+    const shape = (uid: string) => { const p = byId.get(uid); return p ? { username: p.username as string, name: p.user?.name ?? 'Member', headline: p.headline } : null; };
+    const connections = rows.filter((r) => r.status === 'accepted').flatMap((r) => { const m = shape(r.requesterId === me ? r.addresseeId : r.requesterId); return m ? [m] : []; });
+    const requests = rows.filter((r) => r.status === 'pending' && r.addresseeId === me).flatMap((r) => { const m = shape(r.requesterId); return m ? [{ id: r.id, ...m }] : []; });
+    const sent = rows.filter((r) => r.status === 'pending' && r.requesterId === me).flatMap((r) => { const m = shape(r.addresseeId); return m ? [m] : []; });
+    return { connections, requests, sent };
+  }),
+
+  /** Save or unsave a member for later. */
+  save: protectedProcedure.input(z.object({ username: z.string().min(1).max(50), saved: z.boolean() })).mutation(async ({ ctx, input }) => {
+    const me = ctx.session.user.id;
+    await assertNetwork(me);
+    assertMember(ctx.session.user.role);
+    const target = await listedUserId(ctx.db, input.username);
+    if (input.saved) await ctx.db.insert(networkSaved).values({ userId: me, savedUserId: target }).onConflictDoNothing();
+    else await ctx.db.delete(networkSaved).where(and(eq(networkSaved.userId, me), eq(networkSaved.savedUserId, target)));
+    return { ok: true };
+  }),
+
+  /** Members I saved (still listed only). */
+  mySaved: protectedProcedure.query(async ({ ctx }) => {
+    const me = ctx.session.user.id;
+    await assertNetwork(me);
+    const rows = await ctx.db.select({ id: networkSaved.savedUserId }).from(networkSaved).where(eq(networkSaved.userId, me)).orderBy(desc(networkSaved.createdAt)).limit(200);
+    if (!rows.length) return [];
+    const profs = await ctx.db.query.jobseekerProfiles.findMany({
+      where: and(inArray(jobseekerProfiles.userId, rows.map((r) => r.id)), listed()),
+      columns: { username: true, headline: true },
+      with: { user: { columns: { name: true } } },
+    });
+    return profs.map((p) => ({ username: p.username as string, name: p.user?.name ?? 'Member', headline: p.headline }));
+  }),
 
   /** The current user's own network settings. */
   mySettings: protectedProcedure.query(async ({ ctx }) => {
