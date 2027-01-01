@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { MessageCircle, Facebook, Linkedin, Instagram } from 'lucide-react';
 import { CATEGORIES, EMIRATES, SITE } from '@ddots/shared';
 import { Logo } from './logo';
+import { NetworkLink } from './network-link';
 
 const socialBox: React.CSSProperties = {
   borderRadius: '6px',
@@ -50,6 +51,7 @@ export function SiteFooter() {
         </FooterCol>
 
         <FooterCol title="Community">
+          <li><NetworkLink className="text-sm font-semibold hover:!text-white" /></li>
           <FooterLink href="/community">Community Forum</FooterLink>
           <FooterLink href="/community/qa">Q&amp;A</FooterLink>
           <FooterLink href="/professionals">Professional Forums</FooterLink>

@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { Home, Search, Bookmark, LayoutDashboard, Briefcase } from 'lucide-react';
+import { Home, Search, Bookmark, LayoutDashboard, Briefcase, Users } from 'lucide-react';
+import { useFeatureFlag } from '@/context/FeatureFlagsContext';
 import { trpc } from '@/trpc/react';
 import { cn } from '@/lib/utils';
 
@@ -16,12 +17,14 @@ export function MobileBottomNav() {
   const adminStats = trpc.admin.stats.useQuery(undefined, { enabled: role === 'admin', staleTime: 60_000 });
   const draftBadge = role === 'admin' ? (adminStats.data?.draftJobs ?? 0) : 0;
 
+  const { enabled: networkOn } = useFeatureFlag('network');
   const items = [
     { href: '/', label: 'Home', icon: Home, badge: 0 },
     { href: '/jobs', label: 'Jobs', icon: Search, badge: 0 },
     session
       ? { href: '/dashboard/saved', label: 'Saved', icon: Bookmark, badge: 0 }
       : { href: '/employer/post', label: 'Post', icon: Briefcase, badge: 0 },
+    ...(networkOn ? [{ href: '/network', label: 'Network', icon: Users, badge: 0 }] : []),
     { href: dashHref, label: session ? 'Dashboard' : 'Sign in', icon: LayoutDashboard, fallback: '/login', badge: draftBadge },
   ];
 

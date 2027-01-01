@@ -9,6 +9,7 @@ import { trpc } from '@/trpc/react';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/primitives';
 
+type Tab = 'members' | 'connections' | 'saved';
 const AVAIL_KEYS = Object.keys(NETWORK_AVAILABLE_FOR) as NetworkAvailableFor[];
 
 export function NetworkClient() {
@@ -22,6 +23,19 @@ export function NetworkClient() {
   const [hiring, setHiring] = useState(false);
   const [page, setPage] = useState(1);
   const signedIn = status === 'authenticated' && enabled.data === true;
+  const [tab, setTab] = useState<Tab>(() => {
+    const t = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('tab');
+    return t === 'connections' || t === 'requests' || t === 'saved' ? (t === 'requests' ? 'connections' : t) : 'members';
+  });
+  const utils = trpc.useUtils();
+  const refresh = () => { void utils.network.members.invalidate(); void utils.network.myConnections.invalidate(); void utils.network.mySaved.invalidate(); };
+  const onErr = (e: { message: string }) => toast.error(e.message);
+  const connect = trpc.network.connect.useMutation({ onSuccess: (r) => { toast.success(r.status === 'connected' ? 'Connected' : 'Request sent'); refresh(); }, onError: onErr });
+  const removeConn = trpc.network.removeConnection.useMutation({ onSuccess: refresh, onError: onErr });
+  const respond = trpc.network.respond.useMutation({ onSuccess: refresh, onError: onErr });
+  const save = trpc.network.save.useMutation({ onSuccess: refresh, onError: onErr });
+  const myConns = trpc.network.myConnections.useQuery(undefined, { enabled: signedIn });
+  const mySaved = trpc.network.mySaved.useQuery(undefined, { enabled: signedIn && tab === 'saved' });
 
   const stats = trpc.network.stats.useQuery(undefined, { enabled: signedIn });
   const list = trpc.network.members.useQuery(
@@ -66,6 +80,67 @@ export function NetworkClient() {
 
       <MySettings />
 
+      <div className="mt-6 flex gap-2 border-b text-sm">
+        {([['members', 'Members'], ['connections', `My connections${myConns.data?.requests.length ? ` (${myConns.data.requests.length} new)` : ''}`], ['saved', 'Saved']] as [Tab, string][]).map(([k, l]) => (
+          <button key={k} type="button" onClick={() => setTab(k)} className={`-mb-px border-b-2 px-3 py-2 font-medium ${tab === k ? 'border-teal-600 text-navy-900' : 'border-transparent text-navy-700/60 hover:text-navy-900'}`}>{l}</button>
+        ))}
+      </div>
+
+      {tab === 'connections' && (
+        <div className="mt-6 space-y-6">
+          {myConns.isLoading && <div className="text-sm text-navy-700/60">Loading…</div>}
+          {!!myConns.data?.requests.length && (
+            <div>
+              <h2 className="mb-2 font-semibold text-navy-900">Requests for you</h2>
+              {myConns.data.requests.map((r) => (
+                <div key={r.id} className="mb-2 flex items-center justify-between gap-3 rounded-xl border bg-white p-3">
+                  <div><Link href={`/talent/${r.username}`} className="font-semibold text-navy-900 hover:underline">{r.name}</Link>{r.headline && <div className="text-sm text-navy-700/70">{r.headline}</div>}</div>
+                  <div className="flex gap-2">
+                    <Button size="sm" onClick={() => respond.mutate({ id: r.id, accept: true })}>Accept</Button>
+                    <Button size="sm" variant="outline" onClick={() => respond.mutate({ id: r.id, accept: false })}>Decline</Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div>
+            <h2 className="mb-2 font-semibold text-navy-900">Connections</h2>
+            {myConns.data && !myConns.data.connections.length && <div className="rounded-lg border bg-white p-6 text-center text-sm text-navy-700/70">No connections yet. Find people in the Members tab and send a request.</div>}
+            {myConns.data?.connections.map((c) => (
+              <div key={c.username} className="mb-2 flex items-center justify-between gap-3 rounded-xl border bg-white p-3">
+                <div><Link href={`/talent/${c.username}`} className="font-semibold text-navy-900 hover:underline">{c.name}</Link>{c.headline && <div className="text-sm text-navy-700/70">{c.headline}</div>}</div>
+                <Button size="sm" variant="outline" onClick={() => removeConn.mutate({ username: c.username })}>Remove</Button>
+              </div>
+            ))}
+          </div>
+          {!!myConns.data?.sent.length && (
+            <div>
+              <h2 className="mb-2 font-semibold text-navy-900">Waiting for a reply</h2>
+              {myConns.data.sent.map((c) => (
+                <div key={c.username} className="mb-2 flex items-center justify-between gap-3 rounded-xl border bg-white p-3">
+                  <div className="font-semibold text-navy-900">{c.name}</div>
+                  <Button size="sm" variant="outline" onClick={() => removeConn.mutate({ username: c.username })}>Cancel request</Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'saved' && (
+        <div className="mt-6">
+          {mySaved.data && !mySaved.data.length && <div className="rounded-lg border bg-white p-6 text-center text-sm text-navy-700/70">No saved members yet. Use Save on a member card.</div>}
+          {mySaved.data?.map((c) => (
+            <div key={c.username} className="mb-2 flex items-center justify-between gap-3 rounded-xl border bg-white p-3">
+              <div><Link href={`/talent/${c.username}`} className="font-semibold text-navy-900 hover:underline">{c.name}</Link>{c.headline && <div className="text-sm text-navy-700/70">{c.headline}</div>}</div>
+              <Button size="sm" variant="outline" onClick={() => save.mutate({ username: c.username, saved: false })}>Unsave</Button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === 'members' && (
+
       <div className="mt-6 grid gap-6 md:grid-cols-[240px_1fr]">
         <aside className="space-y-4 text-sm">
           <Input placeholder="Search by name, skill or job title" value={q} onChange={(e) => { setQ(e.target.value); reset(); }} />
@@ -107,7 +182,14 @@ export function NetworkClient() {
                 </div>
                 {m.skills.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{m.skills.map((s) => <span key={s} className="rounded bg-gray-100 px-1.5 py-0.5 text-xs">{s}</span>)}</div>}
                 {m.availableFor.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{m.availableFor.map((k) => <span key={k} className="rounded-full bg-teal-50 px-2 py-0.5 text-xs text-teal-800">{NETWORK_AVAILABLE_FOR[k as NetworkAvailableFor] ?? k}</span>)}</div>}
-                <Button asChild size="sm" className="mt-3"><Link href={`/talent/${m.username}`}>View profile</Link></Button>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button asChild size="sm" variant="outline"><Link href={`/talent/${m.username}`}>View profile</Link></Button>
+                  {m.relation === 'none' && <Button size="sm" disabled={connect.isPending} onClick={() => connect.mutate({ username: m.username })}>Connect</Button>}
+                  {m.relation === 'pending_in' && <Button size="sm" onClick={() => connect.mutate({ username: m.username })}>Accept</Button>}
+                  {m.relation === 'pending_out' && <Button size="sm" variant="outline" onClick={() => removeConn.mutate({ username: m.username })}>Requested · Cancel</Button>}
+                  {m.relation === 'connected' && <span className="self-center text-xs font-medium text-teal-700">Connected</span>}
+                  {m.relation !== 'self' && <Button size="sm" variant="ghost" onClick={() => save.mutate({ username: m.username, saved: !m.saved })}>{m.saved ? 'Saved' : 'Save'}</Button>}
+                </div>
               </div>
             ))}
           </div>
@@ -120,6 +202,7 @@ export function NetworkClient() {
           )}
         </section>
       </div>
+      )}
     </div>
   );
 }
