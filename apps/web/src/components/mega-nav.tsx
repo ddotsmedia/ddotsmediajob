@@ -1,5 +1,6 @@
 'use client';
 
+import { NetworkLink } from './network-link';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
@@ -209,6 +210,7 @@ export function MobileMegaNav({ onNavigate }: { onNavigate: () => void }) {
           )}
         </div>
       ))}
+      <div onClick={onNavigate}><NetworkLink className="block border-b px-3 py-4 text-lg font-medium text-navy-800" /></div>
     </div>
   );
 }
