@@ -19,7 +19,10 @@ export default auth((req) => {
     pathname.startsWith('/admin');
 
   if (needsAuth && !isAuthed) {
-    const url = new URL('/login', req.nextUrl.origin);
+    // Guests who click "Post a Job" get the employer sign-up, everyone else the login page.
+    const posting = pathname === '/employer/post';
+    const url = new URL(posting ? '/register' : '/login', req.nextUrl.origin);
+    if (posting) url.searchParams.set('role', 'employer');
     url.searchParams.set('callbackUrl', pathname);
     return NextResponse.redirect(url);
   }
