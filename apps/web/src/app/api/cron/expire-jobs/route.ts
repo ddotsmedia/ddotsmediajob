@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { expireStaleJobs, ensureJobTtlBackfill } from '@ddots/api/lib/helpers';
+import { safeEqual } from '@ddots/api/lib/security';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,7 @@ async function handle(req: Request): Promise<Response> {
     return NextResponse.json({ error: 'CRON_SECRET not configured' }, { status: 503 });
   }
   const provided = req.headers.get('x-cron-secret') ?? new URL(req.url).searchParams.get('secret');
-  if (provided !== secret) {
+  if (!safeEqual(provided, secret)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   try {
