@@ -30,7 +30,7 @@ export function NetworkClient() {
   const signedIn = status === 'authenticated' && enabled.data === true;
   const [tab, setTab] = useState<Tab>(() => {
     const t = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('tab');
-    return t === 'connections' || t === 'requests' || t === 'saved' || t === 'members' ? (t === 'requests' ? 'connections' : t) : new URLSearchParams(window.location.search).get('category') ? 'members' : 'feed';
+    return t === 'connections' || t === 'requests' || t === 'saved' || t === 'members' ? (t === 'requests' ? 'connections' : t) : typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('category') ? 'members' : 'feed';
   });
   const utils = trpc.useUtils();
   const refresh = () => { void utils.network.members.invalidate(); void utils.network.myConnections.invalidate(); void utils.network.mySaved.invalidate(); };
