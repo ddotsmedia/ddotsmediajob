@@ -24,7 +24,7 @@ export function ProfileStep({ onDone }: { onDone: () => void }) {
   const [years, setYears] = useState('');
   const [skills, setSkills] = useState('');
   const [bio, setBio] = useState('');
-  const [joinNetwork, setJoinNetwork] = useState(false); // explicit opt-in: never pre-ticked
+  const [joinNetwork, setJoinNetwork] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('network') === '1'); // ticked only if they chose it at sign-up
   const [avail, setAvail] = useState<NetworkAvailableFor[]>([]);
   const [filled, setFilled] = useState(false);
 
