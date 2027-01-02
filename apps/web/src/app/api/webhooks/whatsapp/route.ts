@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { processInbound } from '@ddots/api/lib/whatsapp';
+import { safeEqual } from '@ddots/api/lib/security';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,7 +28,7 @@ export async function POST(req: Request): Promise<NextResponse> {
   const expected = process.env.WHAPI_TOKEN;
   if (expected) {
     const provided = req.headers.get('x-whapi-token') ?? new URL(req.url).searchParams.get('token');
-    if (provided !== expected) return new NextResponse('Forbidden', { status: 403 });
+    if (!safeEqual(provided, expected)) return new NextResponse('Forbidden', { status: 403 });
   }
 
   try {
