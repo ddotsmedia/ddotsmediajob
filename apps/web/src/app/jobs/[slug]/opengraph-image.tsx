@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { formatSalary, emirateBySlug, employerName } from '@ddots/shared';
-import { getApi } from '@/trpc/server';
+import { getPublicApi } from '@/trpc/server';
 
 export const runtime = 'nodejs';
 export const alt = 'Job on DdotsMediaJobs';
@@ -18,7 +18,7 @@ function ogDate(d: string): string {
 export default async function Image({ params }: { params: { slug: string } }) {
   let job: { title: string; companyName: string; location: string; salary: string } | null = null;
   try {
-    const api = await getApi();
+    const api = await getPublicApi();
     const j = await api.jobs.bySlug({ slug: params.slug });
     job = {
       title: j.title,
