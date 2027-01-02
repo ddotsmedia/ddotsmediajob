@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Loader2, Eye, EyeOff, Check } from 'lucide-react';
 import { CATEGORIES, EMIRATES } from '@ddots/shared';
 import { trpc } from '@/trpc/react';
+import { useFeatureFlag } from '@/context/FeatureFlagsContext';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Select } from '@/components/ui/primitives';
 import { cn } from '@/lib/utils';
@@ -23,6 +24,8 @@ export function RegisterForm() {
   const [wantAlerts, setWantAlerts] = useState(true);
   const [alertCategory, setAlertCategory] = useState('');
   const [alertEmirate, setAlertEmirate] = useState('');
+  const { enabled: networkOn } = useFeatureFlag('network');
+  const [wantNetwork, setWantNetwork] = useState(() => searchParams.get('network') === '1'); // unticked unless they came from "Join the network"
   const seekers = stats.data?.totalSeekers ?? 0;
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -48,7 +51,8 @@ export function RegisterForm() {
       // Otherwise send new users through onboarding (role pick + CV upload) before their dashboard.
       const cb = searchParams.get('callbackUrl');
       // Employers go straight to posting their first job; jobseekers through onboarding.
-      const dest = cb && cb.startsWith('/') && !cb.startsWith('//') ? cb : role === 'employer' ? '/employer/post' : '/onboarding';
+      let dest = cb && cb.startsWith('/') && !cb.startsWith('//') ? cb : role === 'employer' ? '/employer/post' : '/onboarding';
+      if (role === 'jobseeker' && networkOn && wantNetwork && dest === '/onboarding') dest = '/onboarding?network=1';
       router.push(dest);
       router.refresh();
     } catch (err) {
@@ -123,6 +127,13 @@ export function RegisterForm() {
             </div>
           )}
         </div>
+      )}
+
+      {role === 'jobseeker' && networkOn && (
+        <label className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50/60 p-3 text-sm font-medium text-navy-800">
+          <input type="checkbox" checked={wantNetwork} onChange={(e) => setWantNetwork(e.target.checked)} className="mt-0.5 h-4 w-4 rounded text-teal-600" />
+          <span>Also join the Professional Network<span className="block text-xs font-normal text-navy-700/70">Next step: add your headline, industry and skills to build your member profile. Phone, email and CV stay private.</span></span>
+        </label>
       )}
 
       <label className="flex items-start gap-2 text-sm text-navy-700">
