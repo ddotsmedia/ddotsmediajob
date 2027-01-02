@@ -39,7 +39,7 @@ jobs:
 
       - name: Update
         run: |
-          pnpm install --frozen-lockfile
+          pnpm install --no-frozen-lockfile
           if [ "${{ inputs.scope }}" = "all" ]; then pnpm update -r --latest; else pnpm update -r; fi
           pnpm install --no-frozen-lockfile
           git diff --stat | tail -5
