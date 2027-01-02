@@ -20,7 +20,7 @@ import {
   SITE,
   getJobEmoji,
 } from '@ddots/shared';
-import { getApi } from '@/trpc/server';
+import { getPublicApi } from '@/trpc/server';
 import { truncateDescription } from '@/lib/seo-utils';
 import { JobActions } from '@/components/job-actions';
 import { WhatsappApplyButton } from '@/components/whatsapp-apply-button';
@@ -57,7 +57,7 @@ export function generateStaticParams() {
 // cache() dedupes the call so generateMetadata + the page share one DB query per request.
 const loadJob = cache(async (slug: string) => {
   try {
-    const api = await getApi();
+    const api = await getPublicApi();
     return await api.jobs.bySlug({ slug });
   } catch (err) {
     // Any failure (NOT_FOUND, a bad/truncated slug, a transient error) → treat as "not found"
