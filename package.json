@@ -27,7 +27,7 @@
   },
   "devDependencies": {
     "prettier": "^3.10.3",
-    "turbo": "^2.11.18",
+    "turbo": "^2.11.19",
     "typescript": "^5.9.3",
     "vitest": "^2.1.9"
   }
