@@ -3,6 +3,7 @@ import { isJobMessage, sendWhapiText, quickScamVerdict } from '@ddots/api/lib/im
 import { enqueueWhapiImport } from '@ddots/api/lib/queue';
 import { getWhapiSettings, evaluateCriteria, SKIP_LABEL } from '@ddots/api/lib/whapi-criteria';
 import { db, jobAlerts, eq, and, sql } from '@ddots/db';
+import { safeEqual } from '@ddots/api/lib/security';
 
 const SCAM_INTENT = /scam check|check this job|is this (a )?scam|تحقق/i;
 
@@ -57,8 +58,9 @@ export async function POST(req: Request) {
   if (expected) {
     const bearer = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
     const provided = req.headers.get('x-whapi-token') ?? bearer;
-    if (provided && provided !== expected) return new NextResponse('Forbidden', { status: 403 });
-    if (!provided) console.warn('[whapi] no token header present — continuing (set webhook secret to enforce).');
+    if (!safeEqual(provided, expected)) return new NextResponse('Forbidden', { status: 403 });
+  } else {
+    console.warn('[whapi] WHAPI_TOKEN is not set: endpoint is unauthenticated');
   }
 
   let payload: Record<string, unknown> = {};

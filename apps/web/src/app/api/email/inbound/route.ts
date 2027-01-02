@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { extractAndSaveDraft, isJobMessage } from '@ddots/api/lib/import';
-import { rateLimit } from '@ddots/api/lib/security';
+import { rateLimit, safeEqual } from '@ddots/api/lib/security';
 
 type Inbound = { from?: string | { address?: string }; subject?: string; text?: string; html?: string; data?: Inbound };
 
@@ -20,7 +20,9 @@ export async function POST(req: Request) {
   const secret = process.env.INBOUND_EMAIL_SECRET;
   if (secret) {
     const got = req.headers.get('x-webhook-secret') ?? new URL(req.url).searchParams.get('secret');
-    if (got !== secret) return new NextResponse('Forbidden', { status: 403 });
+    if (!safeEqual(got, secret)) return new NextResponse('Forbidden', { status: 403 });
+  } else {
+    console.warn('[inbound-email] INBOUND_EMAIL_SECRET is not set: endpoint is unauthenticated');
   }
 
   let body: Inbound;

@@ -6,7 +6,7 @@ import LinkedIn from 'next-auth/providers/linkedin';
 import Twitter from 'next-auth/providers/twitter';
 import Credentials from 'next-auth/providers/credentials';
 import { DrizzleAdapter } from '@auth/drizzle-adapter';
-import { db, users, accounts, sessions, verificationTokens, securityLogs, jobseekerProfiles, eq } from '@ddots/db';
+import { db, users, accounts, sessions, verificationTokens, securityLogs, jobseekerProfiles, eq, sql, count } from '@ddots/db';
 import { loginSchema, type UserRole } from '@ddots/shared';
 import { verifyPassword } from './password';
 import { decryptSecret, verifyTotp, consumeBackupCode } from './totp';
@@ -23,12 +23,41 @@ export const socialProviders = {
 } as const;
 export type SocialProvider = keyof typeof socialProviders;
 
-/** Record a failed login (fail-open — never throws, never blocks sign-in). */
-async function logFailedLogin(req: Request | undefined, reason: string): Promise<void> {
+// Pure-JS (cyrb53) so this file stays edge-bundle safe (no node:crypto); only used to bucket failed logins per account.
+const emailKey = (email: string) => {
+  const s = email.toLowerCase();
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+};
+
+/** Record a failed login (fail-open — never throws, never blocks sign-in). Stores a hash of the email, never the email. */
+async function logFailedLogin(req: Request | undefined, reason: string, email?: string): Promise<void> {
   try {
     const ip = req?.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
-    await db.insert(securityLogs).values({ event: 'FAILED_LOGIN', ip, metadata: { reason }, severity: 'warn' });
+    await db.insert(securityLogs).values({ event: 'FAILED_LOGIN', ip, metadata: { reason, ...(email ? { e: emailKey(email) } : {}) }, severity: 'warn' });
   } catch { /* never block auth on logging failure */ }
+}
+
+/** Brute-force throttle: 10 failures per account or 40 per IP in 15 minutes locks sign-in for the rest of the window. Fail-open if the DB check errors. */
+async function isLockedOut(req: Request | undefined, email: string): Promise<boolean> {
+  try {
+    const ip = req?.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
+    const since = sql`now() - interval '15 minutes'`;
+    const [[byEmail], [byIp]] = await Promise.all([
+      db.select({ n: count() }).from(securityLogs).where(sql`${securityLogs.event} = 'FAILED_LOGIN' AND ${securityLogs.createdAt} > ${since} AND ${securityLogs.metadata}->>'e' = ${emailKey(email)}`),
+      ip ? db.select({ n: count() }).from(securityLogs).where(sql`${securityLogs.event} = 'FAILED_LOGIN' AND ${securityLogs.createdAt} > ${since} AND ${securityLogs.ip} = ${ip}`) : Promise.resolve([{ n: 0 }]),
+    ]);
+    return Number(byEmail?.n ?? 0) >= 10 || Number(byIp?.n ?? 0) >= 40;
+  } catch {
+    return false;
+  }
 }
 
 declare module 'next-auth' {
@@ -94,14 +123,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const parsed = loginSchema.safeParse(raw);
         if (!parsed.success) { await logFailedLogin(req, 'invalid_input'); return null; }
         const { email, password } = parsed.data;
+        if (await isLockedOut(req, email)) return null;
 
         const user = await db.query.users.findFirst({
           where: eq(users.email, email),
         });
-        if (!user || !user.passwordHash || user.isBanned) { await logFailedLogin(req, 'no_user_or_banned'); return null; }
+        if (!user || !user.passwordHash || user.isBanned) { await logFailedLogin(req, 'no_user_or_banned', email); return null; }
 
         const ok = await verifyPassword(password, user.passwordHash);
-        if (!ok) { await logFailedLogin(req, 'bad_password'); return null; }
+        if (!ok) { await logFailedLogin(req, 'bad_password', email); return null; }
 
         // TOTP 2FA — only enforced for accounts that opted in (totpEnabled).
         // Accounts without 2FA are unaffected and log in exactly as before.
@@ -113,7 +143,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           if (!totpOk) {
             // Allow a single-use backup code as fallback.
             const usedHash = await consumeBackupCode(code, user.totpBackupCodes ?? []);
-            if (!usedHash) { await logFailedLogin(req, '2fa_invalid'); return null; }
+            if (!usedHash) { await logFailedLogin(req, '2fa_invalid', email); return null; }
             await db
               .update(users)
               .set({ totpBackupCodes: (user.totpBackupCodes ?? []).filter((h) => h !== usedHash) })
