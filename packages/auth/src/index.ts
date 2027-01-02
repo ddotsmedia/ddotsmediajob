@@ -6,7 +6,6 @@ import LinkedIn from 'next-auth/providers/linkedin';
 import Twitter from 'next-auth/providers/twitter';
 import Credentials from 'next-auth/providers/credentials';
 import { DrizzleAdapter } from '@auth/drizzle-adapter';
-import { createHash } from 'node:crypto';
 import { db, users, accounts, sessions, verificationTokens, securityLogs, jobseekerProfiles, eq, sql, count } from '@ddots/db';
 import { loginSchema, type UserRole } from '@ddots/shared';
 import { verifyPassword } from './password';
@@ -24,7 +23,19 @@ export const socialProviders = {
 } as const;
 export type SocialProvider = keyof typeof socialProviders;
 
-const emailKey = (email: string) => createHash('sha256').update(email.toLowerCase()).digest('hex').slice(0, 16);
+// Pure-JS (cyrb53) so this file stays edge-bundle safe (no node:crypto); only used to bucket failed logins per account.
+const emailKey = (email: string) => {
+  const s = email.toLowerCase();
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+};
 
 /** Record a failed login (fail-open — never throws, never blocks sign-in). Stores a hash of the email, never the email. */
 async function logFailedLogin(req: Request | undefined, reason: string, email?: string): Promise<void> {
