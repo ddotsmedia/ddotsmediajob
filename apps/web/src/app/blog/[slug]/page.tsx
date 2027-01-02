@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
+import DOMPurify from 'isomorphic-dompurify';
 import { TRPCError } from '@trpc/server';
 import { timeAgo, SITE } from '@ddots/shared';
 import { getApi } from '@/trpc/server';
@@ -74,7 +75,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
       {/<[a-z][\s\S]*>/i.test(post.content) ? (
         <div
           className="prose prose-slate mt-8 max-w-none prose-headings:font-display"
-          dangerouslySetInnerHTML={{ __html: post.content }}
+          dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(post.content) }}
         />
       ) : (
         <div className="prose prose-slate mt-8 max-w-none whitespace-pre-wrap prose-headings:font-display">{post.content}</div>
