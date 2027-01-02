@@ -9,6 +9,7 @@ import { trpc } from '@/trpc/react';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/primitives';
 import { FeedTab } from './feed-tab';
+import { CategoryTiles, MemberAvatar, NetworkLanding } from '@/components/network-showcase';
 
 type Tab = 'feed' | 'members' | 'connections' | 'saved';
 const AVAIL_KEYS = Object.keys(NETWORK_AVAILABLE_FOR) as NetworkAvailableFor[];
@@ -17,7 +18,10 @@ export function NetworkClient() {
   const { status } = useSession();
   const enabled = trpc.network.enabled.useQuery();
   const [q, setQ] = useState('');
-  const [category, setCategory] = useState('');
+  const [category, setCategory] = useState(() => {
+    const c = typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('category') ?? '';
+    return CATEGORIES.some((x) => x.slug === c) ? c : '';
+  });
   const [emirate, setEmirate] = useState('');
   const [avail, setAvail] = useState<NetworkAvailableFor[]>([]);
   const [openToWork, setOpenToWork] = useState(false);
@@ -26,7 +30,7 @@ export function NetworkClient() {
   const signedIn = status === 'authenticated' && enabled.data === true;
   const [tab, setTab] = useState<Tab>(() => {
     const t = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('tab');
-    return t === 'connections' || t === 'requests' || t === 'saved' || t === 'members' ? (t === 'requests' ? 'connections' : t) : 'feed';
+    return t === 'connections' || t === 'requests' || t === 'saved' || t === 'members' ? (t === 'requests' ? 'connections' : t) : typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('category') ? 'members' : 'feed';
   });
   const utils = trpc.useUtils();
   const refresh = () => { void utils.network.members.invalidate(); void utils.network.myConnections.invalidate(); void utils.network.mySaved.invalidate(); };
@@ -44,6 +48,7 @@ export function NetworkClient() {
   const myConns = trpc.network.myConnections.useQuery(undefined, { enabled: signedIn });
   const mySaved = trpc.network.mySaved.useQuery(undefined, { enabled: signedIn && tab === 'saved' });
 
+  const overview = trpc.network.overview.useQuery(undefined, { enabled: signedIn, staleTime: 120_000 });
   const stats = trpc.network.stats.useQuery(undefined, { enabled: signedIn });
   const list = trpc.network.members.useQuery(
     { q: q || undefined, category: category || undefined, emirate: emirate || undefined, availableFor: avail.length ? avail : undefined, openToWork: openToWork || undefined, hiring: hiring || undefined, page },
@@ -59,15 +64,7 @@ export function NetworkClient() {
       </div>
     );
   }
-  if (status !== 'authenticated') {
-    return (
-      <div className="mx-auto max-w-xl px-4 py-20 text-center">
-        <h1 className="font-display text-2xl font-bold text-navy-900">Professional Network</h1>
-        <p className="mt-2 text-navy-700/70">Log in to meet UAE professionals.</p>
-        <Button asChild className="mt-4"><Link href="/login?callbackUrl=/network">Log in</Link></Button>
-      </div>
-    );
-  }
+  if (status !== 'authenticated') return <NetworkLanding />;
 
   const reset = () => setPage(1);
   const toggleAvail = (k: NetworkAvailableFor) => { setAvail((a) => (a.includes(k) ? a.filter((x) => x !== k) : [...a, k])); reset(); };
@@ -162,6 +159,7 @@ export function NetworkClient() {
       {tab === 'members' && (
 
       <div className="mt-6 grid gap-6 md:grid-cols-[240px_1fr]">
+        <div className="md:col-span-2"><CategoryTiles counts={Object.fromEntries((overview.data?.categories ?? []).map((c) => [c.slug, c.members]))} active={category} onPick={(slug) => { setCategory(slug); reset(); }} /></div>
         <aside className="space-y-4 text-sm">
           <Input placeholder="Search by name, skill or job title" value={q} onChange={(e) => { setQ(e.target.value); reset(); }} />
           <div>
@@ -190,7 +188,7 @@ export function NetworkClient() {
             {list.data?.members.map((m) => (
               <div key={m.username} className="rounded-xl border bg-white p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="text-base font-semibold text-navy-900">{m.name}</div>
+                  <div className="flex items-center gap-3"><MemberAvatar name={m.name} image={m.image} /><div className="text-base font-semibold text-navy-900">{m.name}</div></div>
                   <div className="flex shrink-0 gap-1">
                     {m.openToWork && <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">Open to work</span>}
                     {m.isHiring && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">Hiring</span>}

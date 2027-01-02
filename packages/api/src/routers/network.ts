@@ -53,6 +53,39 @@ export const networkRouter = router({
   /** Is the network turned on for the current viewer? (drives nav links and page gating) */
   enabled: publicProcedure.query(async ({ ctx }) => isEnabled('network', ctx.session?.user?.id ?? null)),
 
+  /**
+   * Public teaser for the landing page and homepage: totals, members per industry and a few featured
+   * members. Only members who opted in to a public profile are ever included; no contact details.
+   * Returns null when the network is off so callers render nothing.
+   */
+  overview: publicProcedure.query(async ({ ctx }) => {
+    if (!(await isEnabled('network', ctx.session?.user?.id ?? null))) return null;
+    const [[members], perCategory, featured] = await Promise.all([
+      ctx.db.select({ n: count() }).from(jobseekerProfiles).where(listed()),
+      ctx.db.select({ slug: jobseekerProfiles.categorySlug, n: count() }).from(jobseekerProfiles).where(and(listed(), sql`${jobseekerProfiles.categorySlug} IS NOT NULL`)).groupBy(jobseekerProfiles.categorySlug),
+      ctx.db.query.jobseekerProfiles.findMany({
+        where: listed(),
+        orderBy: desc(jobseekerProfiles.updatedAt),
+        limit: 6,
+        with: { user: { columns: { name: true, image: true } } },
+      }),
+    ]);
+    return {
+      members: Number(members?.n ?? 0),
+      categories: perCategory.filter((c) => c.slug).map((c) => ({ slug: c.slug as string, members: Number(c.n) })),
+      featured: featured.map((r) => ({
+        username: r.username as string,
+        name: r.user?.name ?? 'Member',
+        image: r.user?.image ?? null,
+        headline: r.headline,
+        categorySlug: r.categorySlug,
+        emirateSlug: r.emirateSlug,
+        openToWork: r.openToWork,
+        isHiring: r.isHiring,
+      })),
+    };
+  }),
+
   /** Counts shown at the top of the directory. */
   stats: protectedProcedure.query(async ({ ctx }) => {
     await assertNetwork(ctx.session.user.id);
