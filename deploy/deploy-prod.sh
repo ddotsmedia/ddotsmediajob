@@ -56,7 +56,7 @@ if [ "$MIGRATE" = 1 ]; then
   # libpq does not parse a URL from the PGDATABASE env var, so split DATABASE_URL into PG* vars inside a
   # subshell (never on argv, so not visible in ps; never echoed). Aborts with nothing changed if it is empty.
   [ -n "$DATABASE_URL" ] || { echo "✗ DATABASE_URL empty - nothing changed"; exit 1; }
-  if ! ( eval "$(node -e 'const u=new URL(process.env.DATABASE_URL);const q=s=>"\x27"+String(s).replace(/\x27/g,"\x27\\\x27\x27")+"\x27";console.log("export PGHOST="+q(u.hostname)+" PGPORT="+q(u.port||5432)+" PGUSER="+q(decodeURIComponent(u.username))+" PGPASSWORD="+q(decodeURIComponent(u.password))+" PGDATABASE="+q(u.pathname.slice(1))')"; pg_dump -Fc -f "$BK" ); then rm -f "$BK"; echo "✗ backup failed - nothing changed"; exit 1; fi
+  if ! ( eval "$(node -e 'const u=new URL(process.env.DATABASE_URL);const q=s=>"\x27"+String(s).replace(/\x27/g,"\x27\\\x27\x27")+"\x27";console.log("export PGHOST="+q(u.hostname)+" PGPORT="+q(u.port||5432)+" PGUSER="+q(decodeURIComponent(u.username))+" PGPASSWORD="+q(decodeURIComponent(u.password))+" PGDATABASE="+q(u.pathname.slice(1)))')"; pg_dump -Fc -f "$BK" ); then rm -f "$BK"; echo "✗ backup failed - nothing changed"; exit 1; fi
   echo "✓ backup written: $BK"
 else
   echo "no new migrations, skipping"
