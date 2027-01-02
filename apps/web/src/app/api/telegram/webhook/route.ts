@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { db, jobs, applications, eq, and, gte, count, desc } from '@ddots/db';
 import { extractAndSaveDraft, isJobMessage, sendTelegram } from '@ddots/api/lib/import';
 import { conciergeReply } from '@ddots/api/lib/whatsapp';
-import { rateLimit } from '@ddots/api/lib/security';
+import { rateLimit, safeEqual } from '@ddots/api/lib/security';
 
 const DRAFTS_LINK = 'https://ddotsmediajobs.com/admin/jobs/drafts';
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -13,12 +13,11 @@ export async function GET() {
 
 export async function POST(req: Request) {
   // Verify secret (query param per setup, or Telegram's header).
+  // Header-only (Telegram sends it because setWebhook registered secret_token); the legacy query form is still accepted until the webhook is re-registered.
   const secret = process.env.TELEGRAM_SECRET;
-  if (secret) {
-    const fromQuery = new URL(req.url).searchParams.get('secret_token');
-    const fromHeader = req.headers.get('x-telegram-bot-api-secret-token');
-    if (fromQuery !== secret && fromHeader !== secret) return new NextResponse('Forbidden', { status: 403 });
-  }
+  if (!secret) return new NextResponse('Not configured', { status: 503 });
+  const provided = req.headers.get('x-telegram-bot-api-secret-token') ?? new URL(req.url).searchParams.get('secret_token');
+  if (!safeEqual(provided, secret)) return new NextResponse('Forbidden', { status: 403 });
 
   let update: { message?: { chat?: { id?: number }; text?: string; caption?: string; from?: { id?: number } } };
   try {
@@ -32,7 +31,7 @@ export async function POST(req: Request) {
   if (!msg || chatId == null) return NextResponse.json({ ok: true });
 
   const adminChat = process.env.TELEGRAM_ADMIN_CHAT_ID;
-  const authorized = !adminChat || String(chatId) === adminChat;
+  const authorized = !!adminChat && String(chatId) === adminChat; // no admin chat configured = nobody is authorised
   if (!authorized) {
     await sendTelegram(chatId, 'Unauthorized. Contact admin.');
     return NextResponse.json({ ok: true });
